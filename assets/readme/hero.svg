@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="360" viewBox="0 0 1200 360"
+     role="img" aria-labelledby="heroTitle heroDesc">
+  <title id="heroTitle">Circuit Lab — interactive electronics circuit lab in the browser</title>
+  <desc id="heroDesc">Project banner: the Circuit Lab name beside an inverting-amplifier schematic drawn in the app's own visual language, with virtual-short badge and gain formula.</desc>
+
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#16202c"/>
+    </pattern>
+  </defs>
+
+  <!-- background -->
+  <rect width="1200" height="360" rx="20" fill="#070b0e"/>
+  <rect x="1.5" y="1.5" width="1197" height="357" rx="19" fill="none" stroke="#141d28" stroke-width="1.5"/>
+
+  <!-- ══════════ left: title block ══════════ -->
+  <!-- logo mark (from the app toolbar) -->
+  <g transform="translate(64 48) scale(1.5)" fill="none" stroke="#3ddba6" stroke-width="1.7" stroke-linecap="round">
+    <circle cx="6" cy="12" r="3"/>
+    <path d="M9 12h6"/>
+    <path d="M15 7v10"/>
+    <path d="M20 7v10"/>
+    <path d="M15 12h5"/>
+  </g>
+
+  <text x="64" y="122" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif"
+        font-size="18" letter-spacing="1" fill="#3ddba6">交互式电子电路实验室 · INTERACTIVE CIRCUIT LAB</text>
+
+  <text x="60" y="192" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif"
+        font-size="68" font-weight="800" letter-spacing="0.5" fill="#f2f6fb">Circuit <tspan fill="#3ddba6">Lab</tspan></text>
+
+  <text x="64" y="236" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif"
+        font-size="21" fill="#b9c7d8">在浏览器里搭建、求解并理解模拟电路，</text>
+  <text x="64" y="266" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif"
+        font-size="21" fill="#b9c7d8">所有结果由 MNA 数值引擎<tspan fill="#ffd166">实时算出</tspan> — 而非预置答案。</text>
+
+  <!-- feature chips -->
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="#9db0c5">
+    <rect x="64" y="290" width="140" height="28" rx="14" fill="#0d141c" stroke="#263647"/>
+    <text x="134" y="309" text-anchor="middle">15 个内置实验</text>
+    <rect x="216" y="290" width="178" height="28" rx="14" fill="#0d141c" stroke="#263647"/>
+    <text x="305" y="309" text-anchor="middle">示波器 · 双游标测量</text>
+    <rect x="406" y="290" width="150" height="28" rx="14" fill="#0d141c" stroke="#263647"/>
+    <text x="481" y="309" text-anchor="middle">中 / EN 双语界面</text>
+  </g>
+
+  <text x="64" y="344" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace"
+        font-size="16" fill="#55677a">MIT · zero dependencies · runs from file://</text>
+
+  <!-- ══════════ right: schematic panel (inverting amplifier, experiment 14) ══════════ -->
+  <rect x="600" y="32" width="536" height="296" rx="18" fill="#0b1016" stroke="#1d2937"/>
+  <rect x="600" y="32" width="536" height="296" rx="18" fill="url(#dots)"/>
+
+  <text x="628" y="64" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace"
+        font-size="18" fill="#7f95ad">INVERTING AMPLIFIER</text>
+  <text x="1108" y="64" text-anchor="end" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace"
+        font-size="18" fill="#ffd166">A = −Rf/R1</text>
+
+  <!-- wires -->
+  <g fill="none" stroke="#c6d3e2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Vin to R1 -->
+    <path d="M668 239 V210 H712"/>
+    <!-- R1 to inverting input -->
+    <path d="M782 210 H812 V190 H840"/>
+    <!-- non-inverting input to ground -->
+    <path d="M840 214 H812 V244"/>
+    <!-- output -->
+    <path d="M915 190 H1005"/>
+    <!-- feedback: inverting node up, Rf, down to output -->
+    <path d="M812 190 V120 H852"/>
+    <path d="M922 120 H952 V190"/>
+  </g>
+
+  <!-- junction dots -->
+  <g fill="#c6d3e2">
+    <circle cx="782" cy="210" r="3.5"/>
+    <circle cx="812" cy="190" r="3.5"/>
+    <circle cx="952" cy="120" r="3.5"/>
+    <circle cx="952" cy="190" r="3.5"/>
+  </g>
+
+  <!-- Vin source -->
+  <circle cx="668" cy="255" r="16" fill="none" stroke="#e6edf5" stroke-width="2"/>
+  <path d="M660 255 q4 -7 8 0 q4 7 8 0" fill="none" stroke="#e6edf5" stroke-width="1.8" stroke-linecap="round"/>
+  <text x="668" y="292" text-anchor="middle" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace" font-size="16" fill="#8fa1b5">Vin</text>
+  <g stroke="#8fa1b5" stroke-width="1.8" stroke-linecap="round">
+    <path d="M660 277 H676"/>
+    <path d="M664 281 H672"/>
+    <path d="M668 285 V285"/>
+  </g>
+
+  <!-- R1 -->
+  <rect x="712" y="202" width="70" height="16" rx="2" fill="#0b1016" stroke="#e6edf5" stroke-width="2"/>
+  <text x="747" y="192" text-anchor="middle" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace" font-size="16" fill="#8fa1b5">R1 1 kΩ</text>
+
+  <!-- Rf -->
+  <rect x="852" y="112" width="70" height="16" rx="2" fill="#0b1016" stroke="#e6edf5" stroke-width="2"/>
+  <text x="887" y="102" text-anchor="middle" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace" font-size="16" fill="#8fa1b5">Rf 10 kΩ</text>
+
+  <!-- op-amp -->
+  <path d="M840 150 L840 230 L915 190 Z" fill="#101820" stroke="#e6edf5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="856" y="196" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="16" fill="#8fa1b5">−</text>
+  <text x="856" y="221" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="16" fill="#8fa1b5">+</text>
+  <text x="874" y="142" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace" font-size="16" fill="#8fa1b5">U1</text>
+
+  <!-- ground (non-inverting input) -->
+  <g stroke="#8fa1b5" stroke-width="1.8" stroke-linecap="round">
+    <path d="M804 248 H820"/>
+    <path d="M808 252 H816"/>
+    <path d="M812 256 V256"/>
+  </g>
+
+  <!-- virtual-short badge (app node-voltage badge style) -->
+  <rect x="770" y="152" width="86" height="20" rx="10" fill="rgba(90,176,255,0.14)" stroke="#5ab0ff" stroke-width="1"/>
+  <text x="813" y="166" text-anchor="middle" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace"
+        font-size="14" fill="#7cc0ff">V− ≈ 0 V</text>
+
+  <!-- current chevrons (app current-animation style) -->
+  <g fill="none" stroke="#ff9e5e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M793 206 l5 4 l-5 4"/>
+    <path d="M929 186 l5 4 l-5 4"/>
+    <path d="M943 186 l5 4 l-5 4"/>
+  </g>
+
+  <!-- Vout -->
+  <text x="1014" y="196" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace" font-size="17" fill="#5ab0ff">Vout</text>
+
+  <!-- footer hint -->
+  <text x="628" y="312" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace"
+        font-size="15" fill="#55677a">try it: Examples → Inverting Amplifier</text>
+</svg>

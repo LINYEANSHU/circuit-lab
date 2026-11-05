@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive Electronics Circuit Lab · 交互式电子电路实验室</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- SVG 图标体系 (手绘, 24 viewBox, stroke 1.7) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H8"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H16"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+      <symbol id="i-volt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></symbol>
+      <symbol id="i-cur" viewBox="0 0 24 24"><path d="M3 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+      <symbol id="i-sel" viewBox="0 0 24 24"><path d="M5 3.5 19 10l-6 2-2 6z"/></symbol>
+      <symbol id="i-wire" viewBox="0 0 24 24"><path d="M7 17 17 7"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="5" r="2.2"/></symbol>
+      <symbol id="i-rot" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M18.5 2.5V6h3.5"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9z"/><path d="M4 15V4h11"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></symbol>
+      <symbol id="i-zin" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-zout" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-fit" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+      <symbol id="i-scope" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M6 13c1.5 0 1.8-5 3.5-5S11 13 12.5 13s1.8-5 3.5-5 1.7 5 3 5"/><path d="M8 21h8"/></symbol>
+      <symbol id="i-png" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m5 19 5.5-6 3.5 4 2.5-2.5L20 18"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- ══════════ 顶栏 ══════════ -->
+  <header id="topbar">
+    <div class="tb-logo">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3ddba6" stroke-width="1.7" stroke-linecap="round">
+        <circle cx="6" cy="12" r="3"/>
+        <path d="M9 12h6"/>
+        <path d="M15 7v10"/>
+        <path d="M20 7v10"/>
+        <path d="M15 12h5"/>
+      </svg>
+      <div class="tb-title" data-i18n="Circuit Lab <span>交互式电子电路实验室</span>">Circuit Lab <span>交互式电子电路实验室</span></div>
+    </div>
+
+    <div class="tb-group">
+      <label class="tb-label" data-i18n="示例实验">示例实验</label>
+      <select id="exampleSelect" data-i18n-title="加载内置实验电路（加载后仍可自由编辑）" title="加载内置实验电路（加载后仍可自由编辑）"></select>
+    </div>
+
+    <div class="tb-group seg" id="modeSeg" data-i18n-title="查看模式" title="查看模式">
+      <button data-mode="circuit" class="on" data-i18n="电路模式">电路模式</button>
+      <button data-mode="ss" data-i18n="小信号模式">小信号模式</button>
+      <button data-mode="compare" data-i18n="对比模式">对比模式</button>
+    </div>
+
+    <div class="tb-spacer"></div>
+
+    <div class="tb-group icon-btns">
+      <button id="btnUndo" data-i18n-title="撤销 (Ctrl+Z)" title="撤销 (Ctrl+Z)"><svg class="ic"><use href="#i-undo"/></svg></button>
+      <button id="btnRedo" data-i18n-title="重做 (Ctrl+Y)" title="重做 (Ctrl+Y)"><svg class="ic"><use href="#i-redo"/></svg></button>
+    </div>
+    <div class="tb-group">
+      <button id="btnSave" class="tb-btn" data-i18n="保存 ▾">保存 ▾</button>
+      <div id="saveMenu" class="menu hidden"></div>
+    </div>
+    <div class="tb-group icon-btns">
+      <button id="btnExport" data-i18n-title="导出电路到文件 (.json)" data-i18n="导出" title="导出电路到文件 (.json)">导出</button>
+      <button id="btnImport" data-i18n-title="从文件导入电路 (.json)" data-i18n="导入" title="从文件导入电路 (.json)">导入</button>
+      <input type="file" id="importFile" accept=".json" style="display:none">
+    </div>
+
+    <div class="tb-group icon-btns">
+      <button id="btnScope" data-i18n-title="示波器 (基于瞬态求解的多通道波形)" title="示波器 (基于瞬态求解的多通道波形)"><svg class="ic"><use href="#i-scope"/></svg></button>
+      <button id="btnPng" data-i18n-title="导出原理图 PNG" title="导出原理图 PNG"><svg class="ic"><use href="#i-png"/></svg></button>
+    </div>
+    <div class="tb-group icon-btns toggles">
+      <button id="tglGrid" class="on" data-i18n-title="网格 (G)" title="网格 (G)"><svg class="ic"><use href="#i-grid"/></svg></button>
+      <button id="tglNodeV" data-i18n-title="显示节点电压" title="显示节点电压"><svg class="ic"><use href="#i-volt"/></svg></button>
+      <button id="tglCurAnim" class="on" data-i18n-title="电流动画" title="电流动画"><svg class="ic"><use href="#i-cur"/></svg></button>
+    </div>
+    <div class="tb-group"><span id="zoomPct" class="tb-label mono">100%</span></div>
+    <div class="tb-group">
+      <button id="btnLang" class="tb-btn" title="切换语言 / Switch language">EN</button>
+    </div>
+  </header>
+
+  <!-- ══════════ 主区域 ══════════ -->
+  <div id="main">
+    <!-- 左：元件库 -->
+    <aside id="libPanel">
+      <div class="panel-head" data-i18n="Component Library <span>元件库</span>">Component Library <span>元件库</span></div>
+      <div class="lib-hint" data-i18n="拖拽到画布，或点击后单击画布放置">拖拽到画布，或点击后单击画布放置</div>
+      <div id="libBody"></div>
+    </aside>
+    <div class="splitter" id="splitLib"></div>
+
+    <!-- 中：工作区 -->
+    <section id="canvasWrap">
+      <div id="canvasTools">
+        <button data-tool="select" class="on" data-i18n-title="选择 / 移动 (V)" title="选择 / 移动 (V)"><svg class="ic"><use href="#i-sel"/></svg><span data-i18n="选择">选择</span></button>
+        <button data-tool="wire" data-i18n-title="绘制导线 (W)" title="绘制导线 (W)"><svg class="ic"><use href="#i-wire"/></svg><span data-i18n="导线">导线</span></button>
+        <span class="ct-sep"></span>
+        <button id="btnRotate" data-i18n-title="旋转 (R)" title="旋转 (R)"><svg class="ic"><use href="#i-rot"/></svg></button>
+        <button id="btnCopy" data-i18n-title="复制 (Ctrl+C)" title="复制 (Ctrl+C)"><svg class="ic"><use href="#i-copy"/></svg></button>
+        <button id="btnDelete" data-i18n-title="删除 (Del)" title="删除 (Del)"><svg class="ic"><use href="#i-trash"/></svg></button>
+        <span class="ct-sep"></span>
+        <button id="btnZoomIn" data-i18n-title="放大" title="放大"><svg class="ic"><use href="#i-zin"/></svg></button>
+        <button id="btnZoomOut" data-i18n-title="缩小" title="缩小"><svg class="ic"><use href="#i-zout"/></svg></button>
+        <button id="btnZoomFit" data-i18n-title="适应视图 (F)" title="适应视图 (F)"><svg class="ic"><use href="#i-fit"/></svg></button>
+      </div>
+      <canvas id="schematic"></canvas>
+      <div id="ctxMenu" class="menu hidden"></div>
+      <div id="ssLegend" class="hidden"></div>
+    </section>
+    <div class="splitter" id="splitRight"></div>
+
+    <!-- 右：分析面板 -->
+    <aside id="analysisPanel">
+      <div class="panel-head" data-i18n="Analysis <span>分析面板</span>">Analysis <span>分析面板</span></div>
+      <nav id="anTabs">
+        <button data-tab="task" data-i18n="任务">任务</button>
+        <button data-tab="props" class="on" data-i18n="属性">属性</button>
+        <button data-tab="dc" data-i18n="工作点">工作点</button>
+        <button data-tab="iv" data-i18n="I–V 特性">I–V 特性</button>
+        <button data-tab="ss" data-i18n="小信号">小信号</button>
+        <button data-tab="tran" data-i18n="瞬态">瞬态</button>
+        <button data-tab="ac" data-i18n="频率响应">频率响应</button>
+        <button data-tab="rel" data-i18n="物理关系">物理关系</button>
+        <button data-tab="exp" data-i18n="说明">说明</button>
+      </nav>
+      <div id="anBody"></div>
+    </aside>
+  </div>
+
+  <!-- ══════════ 状态栏 ══════════ -->
+  <footer id="statusbar">
+    <span id="stHint" data-i18n="拖入元件开始搭建电路">拖入元件开始搭建电路</span>
+    <span class="st-sep"></span>
+    <span id="stPos" class="mono"></span>
+    <span class="st-flex"></span>
+    <span id="stSolve" class="mono"></span>
+  </footer>
+
+  <div id="toasts"></div>
+  <div id="dragGhost" class="hidden"></div>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/netlist.js"></script>
+  <script src="js/solver.js"></script>
+  <script src="js/smallsig.js"></script>
+  <script src="js/symbols.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/workbench.js"></script>
+  <script src="js/examples.js"></script>
+  <script src="js/explain.js"></script>
+  <script src="js/panels.js"></script>
+  <script src="js/scope.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

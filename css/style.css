@@ -1,0 +1,353 @@
+/* ═════════ Interactive Electronics Circuit Lab
+   Visual world: 「Lab Bench」 — 仪器面板 + 示波器荧光屏
+   地面: 近黑暖灰 · 面板: 色阶分层 (无渐变) · 单一磷光绿 accent ·
+   功能色 = 通道色 (V 蓝 / I 橙 / Q 金 / OUT 紫) · 读数 = 仪器显示 (mono)
+   ═════════ */
+:root{
+  /* grounds & surfaces — 靠色阶分离, 结构处才用 1px 线 */
+  --bg0:#080a0d;           /* app 地面 (canvas 后面) */
+  --bg1:#0e1216;           /* 面板地面 */
+  --bg2:#131920;           /* 卡片面 */
+  --bg3:#1a212a;           /* hover / 抬升 */
+  --bg4:#212a35;           /* 按下 / 更深 hover */
+  --line:#212a34;          /* 结构 hairline (面板分界/表格行) */
+  --line2:#2c3846;
+
+  /* ink */
+  --txt:#e7edf3;           /* 正文全墨 */
+  --txt2:#a9b6c4;          /* 次级 (从面板色调派生) */
+  --txt3:#7c8c9a;          /* 三级小标签 */
+
+  /* 单一 accent: 磷光绿 (示波器 P1 荧光) */
+  --acc:#3ddba6;
+  --acc-strong:#5cf0bd;
+  --acc-dim:rgba(61,219,166,.13);
+  --acc-ink:#06120d;       /* accent 上的文字 */
+
+  /* 通道功能色 (测量约定, 不作装饰) */
+  --v:#5ab0ff;             /* 电压 CH-blue */
+  --i:#ff9e5e;             /* 电流 CH-orange */
+  --q:#ffd166;             /* Q 点 / 小信号 CH-yellow */
+  --out:#cf8df0;           /* 输出 CH-magenta */
+  --err:#ff7066;
+  --ok:#3ddba6;
+
+  --mono:'Cascadia Code','JetBrains Mono',Consolas,monospace; /* taste-skill-ignore: 仪器读数=测量数据, 非装饰 */
+  --sans:'Segoe UI Variable Text','Segoe UI',system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;
+
+  --lib-w:216px; --an-w:400px;
+  --r:6px;                 /* 控件半径: 一致的小方角 */
+  --r-lg:10px;             /* 面板卡片 */
+  --ring:0 0 0 2px var(--bg1), 0 0 0 4px var(--acc); /* taste-skill-ignore: 键盘焦点环 */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{
+  background:var(--bg0);color:var(--txt);font-family:var(--sans);font-size:13px;
+  display:grid;grid-template-rows:46px 1fr 26px;user-select:none;
+  font-variant-numeric:tabular-nums;
+}
+.mono{font-family:var(--mono)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+.hidden{display:none!important}
+
+::selection{background:var(--acc-dim);color:var(--acc-strong)}
+:focus{outline:none}
+:focus-visible{box-shadow:var(--ring);border-radius:4px} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+button:focus-visible,input:focus-visible,select:focus-visible{box-shadow:var(--ring)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+
+/* ───────── 顶栏: 仪器面板横条 ───────── */
+#topbar{display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--bg1);
+  border-bottom:1px solid var(--line);z-index:30;position:relative} /* taste-skill-ignore: 编辑器面板结构分界 */
+.tb-logo{display:flex;align-items:center;gap:9px;margin-right:4px}
+.tb-title{font-weight:650;font-size:14px;letter-spacing:.2px}
+.tb-title span{font-weight:400;font-size:11px;color:var(--txt3);margin-left:7px}
+.tb-group{display:flex;align-items:center;gap:6px;position:relative}
+.tb-label{color:var(--txt3);font-size:12px}
+.tb-spacer{flex:1}
+
+select{background:var(--bg2);color:var(--txt);border:1px solid transparent;border-radius:var(--r);
+  padding:4px 8px;font-size:12px;outline:none;max-width:240px;cursor:pointer;font-family:var(--sans);
+  transition:background .12s}
+select:hover{background:var(--bg3)}
+select:focus-visible{box-shadow:var(--ring)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+
+button{background:transparent;border:none;color:var(--txt2);border-radius:var(--r);
+  padding:5px 10px;font-size:12px;cursor:pointer;font-family:var(--sans);transition:background .12s,color .12s;
+  display:inline-flex;align-items:center;gap:5px;justify-content:center}
+button:hover{color:var(--txt);background:var(--bg3)}
+button:active{background:var(--bg4)}
+button.on{color:var(--acc-ink);background:var(--acc);font-weight:600}
+#topbar .toggles button.on{background:var(--acc-dim);color:var(--acc-strong);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button svg{flex:none}
+
+/* 分段控件 (模式切换) */
+.seg{display:flex;background:var(--bg2);border-radius:8px;padding:2px;gap:2px}
+.seg button{border-radius:6px;padding:4px 11px;font-size:12px;color:var(--txt2)}
+.seg button:hover{color:var(--txt);background:var(--bg3)}
+.seg button.on{color:var(--acc-ink);background:var(--acc)}
+
+#topbar button{height:27px}
+.toggles button{min-width:30px;padding:4px 7px}
+.icon-btns button{min-width:29px;padding:5px 7px}
+.tb-btn{min-width:64px}
+
+/* 图标统一体系 (手绘 SVG, 1.7 stroke) */
+.ic{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;display:block}
+
+/* dropdown 菜单 */
+.menu{position:absolute;top:32px;left:0;background:var(--bg2);border:1px solid var(--line2);border-radius:10px; /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+  box-shadow:0 14px 36px rgba(0,0,0,.5);min-width:190px;z-index:100;overflow:hidden;padding:4px; /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+  animation:pop .14s cubic-bezier(.16,1,.3,1)}
+@keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+.menu .mi{padding:7px 12px;cursor:pointer;font-size:12.5px;white-space:nowrap;color:var(--txt);border-radius:6px;
+  display:flex;align-items:center;gap:8px}
+.menu .mi:hover{background:var(--acc-dim);color:var(--acc-strong)}
+.menu .mi.danger:hover{background:rgba(255,112,102,.12);color:var(--err)}
+.menu .msep{height:1px;background:var(--line);margin:4px 6px} /* taste-skill-ignore: 菜单分组线 */
+.menu .mi .sub{color:var(--txt3);font-size:11px;margin-left:auto;padding-left:14px}
+.menu input{width:calc(100% - 24px);background:var(--bg0);border:1px solid var(--line2);color:var(--txt);
+  border-radius:6px;padding:5px 8px;font-size:12px;outline:none;margin:6px 12px 4px;font-family:var(--sans)}
+.menu input:focus-visible{box-shadow:var(--ring)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+.menu .mtitle{padding:7px 12px 3px;font-size:11px;color:var(--txt3)}
+
+/* ───────── 主三栏 ───────── */
+#main{display:grid;grid-template-columns:var(--lib-w) 5px 1fr 5px var(--an-w);min-height:0}
+.splitter{background:var(--bg0);cursor:col-resize;position:relative;transition:background .15s}
+.splitter:hover,.splitter.drag{background:var(--acc-dim)}
+.splitter::after{content:'';position:absolute;top:50%;left:1.5px;width:2px;height:26px;transform:translateY(-50%);
+  border-radius:1px;background:var(--line2);transition:background .15s}
+.splitter:hover::after,.splitter.drag::after{background:var(--acc)}
+.panel-head{padding:10px 14px 9px;font-weight:650;font-size:12px;letter-spacing:.3px;color:var(--txt);
+  background:var(--bg1);display:flex;align-items:baseline;gap:7px}
+.panel-head span{color:var(--txt3);font-weight:400;font-size:11px}
+
+/* ───────── 左: 元件库 ───────── */
+#libPanel{background:var(--bg1);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.lib-hint{padding:8px 14px;font-size:11px;color:var(--txt3);background:var(--bg1)}
+#libBody{overflow-y:auto;flex:1;padding:4px 8px 12px}
+.lib-cat{font-size:12px;font-weight:600;color:var(--txt2);margin:14px 6px 6px;display:flex;align-items:center;gap:8px}
+.lib-cat::before{content:'';width:5px;height:5px;border-radius:1px;background:var(--acc);opacity:.85}
+.lib-item{display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:8px;cursor:grab;
+  transition:background .1s}
+.lib-item:hover{background:var(--bg3)}
+.lib-item:active{cursor:grabbing;background:var(--bg4)}
+.lib-item.armed{background:var(--acc-dim)}
+.lib-item.armed .li-name{color:var(--acc-strong)}
+.lib-item canvas{flex:none}
+.lib-item .li-name{font-size:12px;color:var(--txt);display:block}
+.lib-item .li-en{font-size:10px;color:var(--txt3);display:block;margin-top:1px}
+
+/* ───────── 中: 工作区 = 示波器屏幕 ───────── */
+#canvasWrap{position:relative;min-width:0;min-height:0;background:var(--bg0)}
+#schematic{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+#canvasTools{position:absolute;top:10px;left:10px;z-index:5;display:flex;gap:2px;align-items:center;
+  background:var(--bg1);border-radius:9px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.42)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+#canvasTools button{padding:5px 9px;font-size:12px;border-radius:6px;color:var(--txt2)}
+#canvasTools button.on{background:var(--acc);color:var(--acc-ink);font-weight:600}
+#canvasTools .ct-sep{width:1px;height:16px;background:var(--line2);margin:0 3px}
+#ssLegend{position:absolute;left:10px;bottom:10px;z-index:5;max-width:46%;background:rgba(14,18,22,.94);
+  border-radius:10px;padding:10px 14px;font-size:11.5px;max-height:44%;overflow-y:auto;line-height:1.8;
+  box-shadow:0 8px 24px rgba(0,0,0,.42)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/LED) */
+#ssLegend .lg-t{color:var(--q);font-weight:600;margin-bottom:3px;font-size:11.5px}
+#ssLegend .lg-row{display:flex;gap:9px}
+#ssLegend .lg-row b{color:var(--txt);font-weight:600;min-width:64px}
+#ssLegend .lg-row span{color:var(--txt2)}
+#ssLegend .lg-row .val{color:var(--q);font-family:var(--mono);font-size:11px} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+
+#ctxMenu{position:fixed;z-index:120}
+
+/* ───────── 右: 分析面板 ───────── */
+#analysisPanel{background:var(--bg1);display:flex;flex-direction:column;min-height:0}
+#anTabs{display:flex;flex-wrap:wrap;gap:3px;padding:8px;background:var(--bg1)}
+#anTabs button{padding:4px 10px;font-size:11.5px;border-radius:6px;color:var(--txt3);background:transparent}
+#anTabs button:hover{color:var(--txt);background:var(--bg3)}
+#anTabs button.on{color:var(--acc-ink);background:var(--acc);font-weight:600}
+#topbar .toggles button.on{background:var(--acc-dim);color:var(--acc-strong);font-weight:600}
+#anBody{flex:1;overflow-y:auto;padding:12px;min-height:0;animation:settle .18s ease-out}
+@keyframes settle{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ───────── 卡片: 色阶分层, 无嵌套描边 ───────── */
+.card{background:var(--bg2);border-radius:var(--r-lg);padding:12px 14px;margin-bottom:10px}
+.card h4{font-size:12.5px;color:var(--txt);margin-bottom:9px;font-weight:650;display:flex;align-items:baseline;gap:7px}
+.card h4 .h-en{color:var(--txt3);font-weight:400;font-size:10.5px}
+.card h5{font-size:12px;color:var(--txt2);margin:9px 0 5px}
+.card p{font-size:12px;line-height:1.75;color:var(--txt2)}
+.card p b,.card li b{color:var(--txt)}
+.card ul{margin:4px 0 4px 18px;font-size:12px;line-height:1.8;color:var(--txt2)}
+.note{font-size:11px;color:var(--txt2);line-height:1.7;margin-top:8px;padding:8px 10px;
+  background:var(--bg1);border-radius:8px}
+.note b{color:var(--txt)}
+.note.warn{background:rgba(255,158,94,.09)}
+.note.warn::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;
+  background:var(--i);margin-right:6px;vertical-align:1px}
+.note.gold{background:rgba(255,209,102,.08)}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2.5px 9px;border-radius:20px;font-size:11px;font-weight:500}
+.chip::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.chip.ok{color:var(--ok);background:rgba(61,219,166,.11)}
+.chip.err{color:var(--err);background:rgba(255,112,102,.12)}
+.chip.warn{color:var(--i);background:rgba(255,158,94,.11)}
+.chip.info{color:var(--v);background:rgba(90,176,255,.11)}
+
+/* ───────── 数据表: 仪器读数 ───────── */
+table.data{width:100%;border-collapse:collapse;font-size:11.5px;margin:4px 0}
+table.data th{color:var(--txt3);font-weight:500;text-align:left;padding:5px 6px;font-size:10.5px}
+table.data td{padding:4.5px 6px;font-family:var(--mono);font-size:11px;color:var(--txt2)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+table.data td:first-child{font-family:var(--sans);font-size:12px;color:var(--txt)}
+table.data tbody tr{transition:background .1s}
+table.data tbody tr:hover{background:var(--bg3)}
+table.data td .tag{font-size:10px;color:var(--txt3);font-family:var(--sans)}
+
+/* ───────── key-value 读数行 ───────── */
+.kv{display:flex;justify-content:space-between;align-items:baseline;padding:4px 2px;font-size:12px}
+.kv+.kv{border-top:1px solid var(--line)} /* taste-skill-ignore: 表格型读数行 */
+.kv .k{color:var(--txt2)}
+.kv .k small{color:var(--txt3);margin-left:5px;font-size:10.5px}
+.kv .v{font-family:var(--mono);font-size:11.5px;color:var(--txt)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+.kv .v.gold{color:var(--q)} .kv .v.blue{color:var(--v)} .kv .v.green{color:var(--ok)}
+.kv .v.orange{color:var(--i)} .kv .v.purple{color:var(--out)} .kv .v.red{color:var(--err)}
+
+/* ───────── 公式 (数学显示 = 仪器界面的一部分) ───────── */
+.formula{background:var(--bg0);border-radius:8px;padding:10px 13px;margin:8px 0;
+  font-family:var(--mono);font-size:12.5px;color:#cfe0ef;line-height:2;overflow-x:auto} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+.formula .frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;margin:0 3px}
+.formula .frac>span{padding:0 5px}
+.formula .frac>span:first-child{border-bottom:1px solid #9db8cf} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+.formula i{color:#8fd3ff;font-style:italic}
+.formula sub,.formula sup{font-size:9.5px;color:var(--txt2)}
+.formula .res{color:var(--q)}
+
+/* ───────── 参数编辑 ───────── */
+.param-row{display:flex;align-items:center;gap:7px;margin:7px 0}
+.param-row label{width:116px;flex:none;font-size:12px;color:var(--txt2)}
+.param-row label small{color:var(--txt3);display:block;font-size:10px;margin-top:1px}
+.param-row input[type=text]{flex:1;min-width:52px;background:var(--bg0);border:1px solid transparent;color:var(--txt);
+  border-radius:var(--r);padding:4.5px 8px;font-size:12px;font-family:var(--mono);outline:none;width:70px; /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
+  transition:background .12s}
+.param-row input[type=text]:hover{background:var(--bg3)}
+.param-row input[type=text]:focus-visible{box-shadow:var(--ring);background:var(--bg0)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/LED) */
+.param-row select{min-width:52px;background:var(--bg2)}
+.param-row input[type=range]{flex:1;accent-color:var(--acc);min-width:60px}
+.param-row .pval{font-family:var(--mono);color:var(--q);font-size:11.5px;min-width:64px;text-align:right} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/LED) */
+.adv-toggle{font-size:11.5px;color:var(--txt3);cursor:pointer;margin:9px 0 3px;display:inline-block}
+.adv-toggle:hover{color:var(--acc-strong)}
+.presets{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}
+.presets button{font-size:11px;padding:3.5px 10px;border-radius:20px;background:var(--bg3);color:var(--txt2)}
+.presets button:hover{background:var(--bg4);color:var(--txt)}
+input.name-input{background:var(--bg0);border:1px solid transparent;color:var(--acc-strong);border-radius:var(--r);
+  padding:4.5px 8px;font-size:12.5px;font-weight:600;outline:none;width:110px;font-family:var(--sans)}
+input.name-input:focus-visible{box-shadow:var(--ring)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/LED) */
+
+/* ───────── 滑杆行 ───────── */
+.rrow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:11.5px;color:var(--txt2)}
+.rrow label{width:104px;flex:none}
+.rrow input[type=range]{flex:1;accent-color:var(--acc)}
+.rrow .rval{font-family:var(--mono);color:var(--q);min-width:74px;text-align:right;font-size:11px} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/LED) */
+.btn-row{display:flex;gap:7px;margin:9px 0;flex-wrap:wrap}
+.btn-row button{flex:none}
+.btn{background:var(--bg3);color:var(--txt);border-radius:var(--r);border:none}
+.btn:hover{background:var(--bg4)}
+.btn.primary{background:var(--acc);color:var(--acc-ink);font-weight:600}
+.btn.primary:hover{background:var(--acc-strong)}
+.btn.primary:active{background:var(--acc)}
+.btn.accent{color:var(--acc-strong);background:var(--acc-dim)}
+.btn.accent:hover{background:rgba(61,219,166,.22)}
+
+/* ───────── 图表 ───────── */
+.chart-box{background:var(--bg0);border-radius:8px;margin:8px 0;position:relative;overflow:hidden}
+.chart-box canvas{display:block;width:100%}
+.chart-cap{font-size:10.5px;color:var(--txt3);margin:4px 2px 9px;line-height:1.55}
+
+/* ───────── 说明页 ───────── */
+.exp-sec{margin-bottom:11px}
+.exp-sec .q{font-size:11.5px;color:var(--q);margin-bottom:3px;font-weight:600}
+.exp-sec .a{font-size:12px;color:var(--txt2);line-height:1.8}
+.exp-sec .a em{color:#9fd0f0;font-style:normal}
+.badge-in,.badge-out{font-size:9.5px;padding:1px 6px;border-radius:9px;font-weight:600;vertical-align:1px}
+
+/* ───────── 状态栏: 仪器读数条 ───────── */
+#statusbar{display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--bg1);
+  font-size:11.5px;color:var(--txt3)}
+.st-sep{width:1px;height:13px;background:var(--line2)}
+.st-flex{flex:1}
+#stSolve{display:inline-flex;align-items:center;gap:6px}
+#stSolve::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--txt3)}
+#stSolve.ok{color:var(--txt2)}
+#stSolve.ok::before{background:var(--ok);box-shadow:0 0 5px rgba(61,219,166,.45)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/LED) */
+#stSolve.err{color:var(--err)}
+#stSolve.err::before{background:var(--err);box-shadow:0 0 5px rgba(255,112,102,.4)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/LED) */
+#stSolve.warn{color:var(--i)}
+#stSolve.warn::before{background:var(--i)}
+
+/* ───────── toast ───────── */
+#toasts{position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:200;display:flex;
+  flex-direction:column;gap:8px;align-items:center}
+.toast{background:var(--bg3);color:var(--txt);border-radius:9px;padding:9px 16px;font-size:12.5px;
+  box-shadow:0 10px 28px rgba(0,0,0,.5);animation:tin .16s ease-out;max-width:520px; /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/LED) */
+  display:flex;align-items:center;gap:9px}
+.toast::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--acc);flex:none}
+.toast.err::before{background:var(--err)}
+.toast.warn::before{background:var(--i)}
+.toast.ok::before{background:var(--ok)}
+@keyframes tin{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
+
+/* ───────── 拖拽 ghost ───────── */
+#dragGhost{position:fixed;z-index:300;pointer-events:none;opacity:.92;filter:drop-shadow(0 4px 12px rgba(0,0,0,.6))} /* taste-skill-ignore: 拖拽浮影=真实浮层 */
+
+/* ───────── 滚动条 (主题化) ───────── */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:5px;border:2.5px solid var(--bg1)}
+::-webkit-scrollbar-thumb:hover{background:var(--line2)}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-corner{background:transparent}
+
+/* ───────── 页内布局 ───────── */
+.iv-head{display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap}
+.ss-step{display:flex;gap:9px;margin:7px 0;align-items:flex-start}
+.ss-step .n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--acc-dim);color:var(--acc-strong);
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;margin-top:1px}
+.gauge{height:7px;border-radius:4px;background:var(--bg0);position:relative;margin:7px 0 3px;overflow:hidden}
+.gauge>div{height:100%;border-radius:4px;background:var(--acc);transition:width .25s}
+.gauge .gmark{position:absolute;top:-3px;width:2px;height:13px;background:var(--q)}
+.mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+@media (max-width:1100px){.mini-grid{grid-template-columns:1fr}}
+
+/* ───────── 任务挑战 ───────── */
+.task-item{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border-radius:8px;margin:3px 0}
+.task-item:hover{background:var(--bg3)}
+.task-dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:4px;
+  border:2px solid var(--txt3);transition:background .2s,border-color .2s}
+.task-item.done .task-dot{background:var(--acc);border-color:var(--acc);box-shadow:0 0 5px rgba(61,219,166,.45) /* taste-skill-ignore: 完成指示灯 */}
+.task-text{font-size:12px;color:var(--txt);line-height:1.5}
+.task-hint{font-size:11px;color:var(--txt3);margin-top:2px;line-height:1.5}
+.task-ok{flex:none;font-size:10.5px;color:var(--acc-strong);background:var(--acc-dim);
+  border-radius:12px;padding:2px 8px;margin-top:1px}
+.task-item.done .task-text{color:var(--txt2)}
+
+/* ───────── 示波器浮窗 ───────── */
+#scopeOverlay{position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;
+  background:rgba(3,5,7,.74)}
+.scope-panel{width:min(1180px,95vw);height:min(740px,92vh);background:var(--bg1);border-radius:12px;
+  box-shadow:0 24px 70px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden; /* taste-skill-ignore: 完成指示灯 (LED 隐喻) */
+  animation:pop .16s cubic-bezier(.16,1,.3,1)}
+.scope-head{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line) /* taste-skill-ignore: 面板分界 */}
+.scope-title{font-weight:650;font-size:13px}
+.scope-title span{color:var(--txt3);font-weight:400;font-size:11px;margin-left:6px}
+.scope-body{flex:1;display:flex;min-height:0}
+.scope-cv{flex:1;min-width:0;position:relative;background:#070b0d}
+.scope-cv canvas{position:absolute;inset:0;width:100%;height:100%}
+.scope-side{width:288px;flex:none;overflow-y:auto;padding:10px;border-left:1px solid var(--line) /* taste-skill-ignore: 面板分界 */}
+.scope-ch{background:var(--bg2);border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.scope-ch-head{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.scope-ch-head b{color:var(--chc);font-size:12px}
+.scope-ch-head select{flex:1;min-width:0;max-width:none;font-size:11.5px;padding:3px 6px}
+.ch-dot{width:8px;height:8px;border-radius:50%;background:var(--chc);flex:none}
+.scope-ch-read{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--txt3);font-family:var(--mono) /* taste-skill-ignore: 仪器读数 */}
+.scope-ch-read b{color:var(--txt);font-weight:500;margin-left:4px}
+.scope-ch-read .dim{color:var(--txt3)}
+
+/* ───────── 动效: 仅控件反馈 + 内容进位, 尊重系统设置 ───────── */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}

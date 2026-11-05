@@ -1,0 +1,15 @@
+# 本地报告，不入库
+OPTIMIZATION-REPORT.md
+
+# 系统与编辑器
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+*~
+.vscode/
+.idea/
+
+# 依赖与构建产物（本项目本无，防御性排除）
+node_modules/
+dist/
