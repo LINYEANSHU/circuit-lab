@@ -4,7 +4,7 @@
 (function(){
 'use strict';
 const CL = window.CL;
-const T = CL.I18N.t;
+const translate = CL.I18N.t;
 const { clamp, vt, diodeJunction, solveJunctionV, isDiodeType, isVSourceType } = CL.util;
 
 const GMIN_J = 1e-12;    // 结并联 gmin (SPICE 惯例)
@@ -198,7 +198,7 @@ function solveDC(circuit, net, T, opts={}){
 
   let r = nrLoop(MAXIT, opts.warm);
   if (r.err==='singular'){
-    return { ok:false, error:T('矩阵奇异：可能存在悬空节点、电压源并联冲突或未接地回路'), warnings };
+    return { ok:false, error:translate('矩阵奇异：可能存在悬空节点、电压源并联冲突或未接地回路'), warnings };
   }
   if (r.err==='no-converge'){
     /* 源步进法 (source stepping) 重试: 从 0 缓慢升到全值 */
@@ -226,7 +226,7 @@ function solveDC(circuit, net, T, opts={}){
       warm = xx;
       if (conv && scale===1) { ok=true; r={x:xx, it:999, stepped:true}; }
     }
-    if (!ok) warnings.push(T('DC 分析未完全收敛：请检查电路（如电压源短路、悬空节点），结果可能有偏差。'));
+    if (!ok) warnings.push(translate('DC 分析未完全收敛：请检查电路（如电压源短路、悬空节点），结果可能有偏差。'));
     r = {x: warm, it: r.it||0};
   }
 
@@ -274,26 +274,26 @@ function solveDC(circuit, net, T, opts={}){
   for (const el of caps){
     const a=net.pn(el,0), b=net.pn(el,1);
     const v=(a>0?nv[a]:0)-(b>0?nv[b]:0);
-    mark(el,{v,i:0,p:0,state:{tag:T('直流开路'),cls:'info'}});
+    mark(el,{v,i:0,p:0,state:{tag:translate('直流开路'),cls:'info'}});
   }
   for (const el of inds){
     const a=net.pn(el,0), b=net.pn(el,1);
     const v=(a>0?nv[a]:0)-(b>0?nv[b]:0);
     const bi = bIdx(el);
-    mark(el,{v,i: bi>=0?x[bi]:0, p:0, state:{tag:T('直流短路'),cls:'info'}});
+    mark(el,{v,i: bi>=0?x[bi]:0, p:0, state:{tag:translate('直流短路'),cls:'info'}});
   }
   for (const el of opamps){
     const c=net.pn(el,2);
     const v=(c>0?nv[c]:0);
     const bi = opIdx(el);
     const i = bi>=0 ? -x[bi] : 0;      // 流出 OUT 进入电路的电流 (Io 以流入运放为正)
-    mark(el,{v,i,p:Math.abs(v*i),state:{tag:T('理想运放 · 线性区'),cls:'info'}});
+    mark(el,{v,i,p:Math.abs(v*i),state:{tag:translate('理想运放 · 线性区'),cls:'info'}});
   }
   for (const el of gsrcs){
     const a=net.pn(el,0), b=net.pn(el,1), c=net.pn(el,2), d=net.pn(el,3);
     const i=(el.params.g||0)*((a>0?nv[a]:0)-(b>0?nv[b]:0));
     const v=(c>0?nv[c]:0)-(d>0?nv[d]:0);
-    mark(el,{v,i,p:Math.abs(v*i),state:{tag:T('受控电流源'),cls:'info'}});
+    mark(el,{v,i,p:Math.abs(v*i),state:{tag:translate('受控电流源'),cls:'info'}});
   }
 
   return { ok:true, nv, elemRes, junc, iters:r.it, warnings,
@@ -643,7 +643,7 @@ function runTransient(circuit, net, dc0, T, cfg){
       for (let i=0;i<N;i++) Ascratch[i].set(G[i]);
       rhsScratch.set(rhs);
       const xNew = luReal(Ascratch, rhsScratch, N, xBuf);
-      if (!xNew){ fail=T('奇异矩阵'); break; }
+      if (!xNew){ fail=translate('奇异矩阵'); break; }
       let dvM=0;
       for (const d of diodes){
         const Rs=d.params.Rs||0, aP=net.pn(d,0), kP=net.pn(d,1);
@@ -658,7 +658,7 @@ function runTransient(circuit, net, dc0, T, cfg){
       if (dvM < 1e-6+1e-4*Math.max(1e-3,absMax(x))){ conv=true; break; }
     }
     if (fail) break;
-    if (!conv){ warnings.push(T('t={t} 处瞬态未收敛，波形截断于此。可尝试减小步长。', {t:fmtT(t)})); break; }
+    if (!conv){ warnings.push(translate('t={t} 处瞬态未收敛，波形截断于此。可尝试减小步长。', {t:fmtT(t)})); break; }
     /* 更新状态 */
     const nv = i => i>0? x[i-1] : 0;
     for (const el of caps){

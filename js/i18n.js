@@ -61,6 +61,8 @@ const EN = {
   '说明': 'Explain',
   '拖入元件开始搭建电路': 'Drag components in to start building',
 
+  '元件库': 'Components',
+  '分析面板': 'Analysis',
   /* app.js — 元件库 */
   'Basic 基础元件': 'Basic Components',
   'Active 有源器件': 'Active Devices',
@@ -478,7 +480,7 @@ function applyDOM(){
   document.documentElement.lang = lang==='zh' ? 'zh-CN' : 'en';
   document.title = t('Interactive Electronics Circuit Lab · 交互式电子电路实验室');
   document.querySelectorAll('[data-i18n]').forEach(el=>{ el.innerHTML = t(el.dataset.i18n); });
-  document.querySelectorAll('[data-i18n-title]').forEach(el=>{ el.title = t(el.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el=>{ el.title = t(el.dataset.i18nTitle); if(el.tagName==='BUTTON') el.setAttribute('aria-label',el.title); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{ el.placeholder = t(el.dataset.i18nPlaceholder); });
   const btn = document.getElementById('btnLang');
   if (btn){

@@ -81,6 +81,11 @@
     <div class="tb-group">
       <button id="btnLang" class="tb-btn" title="切换语言 / Switch language">EN</button>
     </div>
+    <nav id="mobileViews" aria-label="Workspace panels">
+      <button data-view="canvas" aria-pressed="true" data-i18n="电路模式">电路模式</button>
+      <button data-view="library" aria-pressed="false" data-i18n="元件库">元件库</button>
+      <button data-view="analysis" aria-pressed="false" data-i18n="分析面板">分析面板</button>
+    </nav>
   </header>
 
   <!-- ══════════ 主区域 ══════════ -->
@@ -145,6 +150,7 @@
 
   <script src="js/i18n.js"></script>
   <script src="js/util.js"></script>
+  <script src="js/document.js"></script>
   <script src="js/netlist.js"></script>
   <script src="js/solver.js"></script>
   <script src="js/smallsig.js"></script>

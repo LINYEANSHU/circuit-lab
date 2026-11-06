@@ -6,22 +6,22 @@
 :root{
   /* grounds & surfaces — 靠色阶分离, 结构处才用 1px 线 */
   --bg0:#080a0d;           /* app 地面 (canvas 后面) */
-  --bg1:#0e1216;           /* 面板地面 */
-  --bg2:#131920;           /* 卡片面 */
-  --bg3:#1a212a;           /* hover / 抬升 */
-  --bg4:#212a35;           /* 按下 / 更深 hover */
+  --bg1:#142422;           /* 深绿实验台 */
+  --bg2:#1b302b;
+  --bg3:#263f35;
+  --bg4:#324f42;
   --line:#212a34;          /* 结构 hairline (面板分界/表格行) */
   --line2:#2c3846;
 
   /* ink */
   --txt:#e7edf3;           /* 正文全墨 */
-  --txt2:#a9b6c4;          /* 次级 (从面板色调派生) */
-  --txt3:#7c8c9a;          /* 三级小标签 */
+  --txt2:#b5c9b9;
+  --txt3:#9eb7a7;
 
   /* 单一 accent: 磷光绿 (示波器 P1 荧光) */
-  --acc:#3ddba6;
-  --acc-strong:#5cf0bd;
-  --acc-dim:rgba(61,219,166,.13);
+  --acc:#b6cb91;
+  --acc-strong:#d1deaf;
+  --acc-dim:rgba(182,203,145,.14);
   --acc-ink:#06120d;       /* accent 上的文字 */
 
   /* 通道功能色 (测量约定, 不作装饰) */
@@ -44,7 +44,7 @@
 html,body{height:100%;overflow:hidden}
 body{
   background:var(--bg0);color:var(--txt);font-family:var(--sans);font-size:13px;
-  display:grid;grid-template-rows:46px 1fr 26px;user-select:none;
+  display:grid;grid-template-rows:auto minmax(0,1fr) 26px;user-select:none;
   font-variant-numeric:tabular-nums;
 }
 .mono{font-family:var(--mono)} /* taste-skill-ignore: 功能性 (读数/焦点环/浮层/表格) */
@@ -350,4 +350,44 @@ input.name-input:focus-visible{box-shadow:var(--ring)} /* taste-skill-ignore: �
 /* ───────── 动效: 仅控件反馈 + 内容进位, 尊重系统设置 ───────── */
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+
+/* Compact workspaces retain all panels through explicit navigation. */
+#mobileViews{display:none}
+#topbar{min-height:46px;flex-wrap:wrap;padding-top:7px;padding-bottom:7px}
+#topbar .tb-logo{flex-shrink:0}
+#main,#canvasWrap{min-width:0}
+.tb-group{min-width:0}
+.tb-logo>svg{stroke:var(--acc)}
+.task-item.done .task-dot{box-shadow:none}
+@media(max-width:1100px){
+  :root{--lib-w:180px;--an-w:310px}
+  .tb-title span{display:none}
+}
+@media(max-width:760px){
+  #topbar{gap:5px 7px;padding:8px}
+  #topbar .tb-logo{flex-basis:100%;margin-bottom:3px}
+  #topbar button{min-height:32px;height:auto}
+  #topbar select{max-width:calc(100vw - 88px);min-height:32px}
+  #modeSeg{margin-right:auto}
+  #topbar .tb-spacer,#topbar .toggles,#topbar #zoomPct{display:none}
+  #mobileViews{display:flex;flex-basis:100%;gap:4px;margin-top:4px;background:var(--bg0);padding:3px;border-radius:6px}
+  #mobileViews button{flex:1;min-height:36px}
+  #mobileViews button[aria-pressed="true"]{background:var(--bg4);color:var(--acc-strong)}
+  #main{display:block;position:relative;overflow:hidden}
+  #main>.splitter{display:none}
+  #canvasWrap,#libPanel,#analysisPanel{height:100%;width:100%;min-width:0}
+  #libPanel,#analysisPanel{display:none}
+  body[data-mobile-panel="library"] #canvasWrap,body[data-mobile-panel="analysis"] #canvasWrap{display:none}
+  body[data-mobile-panel="library"] #libPanel,body[data-mobile-panel="analysis"] #analysisPanel{display:flex}
+  #libBody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+  #libBody .lib-cat{grid-column:1/-1}
+  .lib-item{min-width:0;padding:8px 5px;gap:5px}
+  #canvasTools{max-width:calc(100% - 16px);flex-wrap:wrap;gap:3px}
+  #statusbar{font-size:11px;overflow:hidden;white-space:nowrap}
+  .scope-body{flex-direction:column;overflow:auto}
+  .scope-cv{flex:none;height:42vh}
+  .scope-side{width:100%;border-left:0}
+  .scope-head{gap:6px;padding:8px;flex-wrap:wrap}
+  .scope-title span{display:none}
 }

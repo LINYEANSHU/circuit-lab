@@ -1,0 +1,57 @@
+/* Validate imported documents before the editor replaces its current circuit. */
+(function(){
+'use strict';
+const CL=window.CL;
+function parse(json){
+  const data=JSON.parse(json);
+  const c=data&&data.circuit;
+  const fail=()=>{throw new Error(CL.I18N.t('格式错误'));};
+  if(!c||!Array.isArray(c.elements)||!Array.isArray(c.wires)) fail();
+  const ids=new Set();
+  const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
+  for(const e of c.elements){
+    if(!e||!Object.hasOwn(CL.util.TYPES,e.type)||typeof e.id!=='string'||!e.id||ids.has(e.id)||!point(e)||!Number.isInteger(e.rot)||e.rot<0||e.rot>3||!e.params||typeof e.params!=='object'||Array.isArray(e.params)) fail();
+    if(Object.values(e.params).some(v=>typeof v==='number'&&!Number.isFinite(v))) fail();
+    for(const [key,defaultValue] of Object.entries(CL.util.defaultParams(e.type))){
+      if(!Object.hasOwn(e.params,key)) e.params[key]=defaultValue;
+      else if(typeof defaultValue==='number'&&!Number.isFinite(e.params[key])) fail();
+    }
+    ids.add(e.id);
+  }
+  for(const w of c.wires){
+    if(!w||typeof w.id!=='string'||!w.id||ids.has(w.id)||!Array.isArray(w.pts)||w.pts.length<2||!w.pts.every(point)) fail();
+    ids.add(w.id);
+  }
+  for(const key of ['probes','ins','outs']){
+    if(c[key]!==undefined&&!Array.isArray(c[key])) fail();
+    for(const ref of c[key]||[]){
+      if(!ref||!['pin','wv'].includes(ref.kind)) fail();
+      if(ref.kind==='pin'){
+        const e=c.elements.find(e=>e.id===ref.elemId);
+        if(!e||!Number.isInteger(ref.pinIdx)||ref.pinIdx<0||ref.pinIdx>=CL.util.TYPES[e.type].pins.length) fail();
+      } else {
+        const wire=c.wires.find(w=>w.id===ref.wireId);
+        if(!wire||!Number.isInteger(ref.vi)||ref.vi<0||ref.vi>=wire.pts.length) fail();
+      }
+    }
+  }
+  const settings={};
+  if(data.settings!==undefined){
+    if(!data.settings||typeof data.settings!=='object'||Array.isArray(data.settings)) fail();
+    for(const key of ['T','f0']){
+      if(data.settings[key]!==undefined){
+        if(!Number.isFinite(data.settings[key])||data.settings[key]<=0) fail();
+        settings[key]=data.settings[key];
+      }
+    }
+    for(const key of ['showGrid','showNodeV','animCurrent']){
+      if(data.settings[key]!==undefined){
+        if(typeof data.settings[key]!=='boolean') fail();
+        settings[key]=data.settings[key];
+      }
+    }
+  }
+  return {circuit:{...c,probes:c.probes||[],ins:c.ins||[],outs:c.outs||[],rev:Number.isFinite(c.rev)?c.rev:0},settings};
+}
+CL.documents={parse};
+})();

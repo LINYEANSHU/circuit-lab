@@ -1,141 +1,114 @@
-<div align="center">
+<p align="center"><a href="README.md">简体中文</a> · English</p>
 
-[简体中文](README.md) · **English**
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="Circuit Lab: a browser analog-circuit laboratory with an inverting-amplifier schematic and its gain relationship">
+</p>
 
-<img src="./assets/readme/hero.svg" width="100%" alt="Circuit Lab — an interactive electronics circuit lab in the browser, with an inverting-amplifier schematic">
+**Build a circuit, change its parameters, and connect operating points to waveforms and small-signal equivalents.**
+Circuit Lab solves DC, AC small-signal and transient responses with MNA, alongside 15 editable experiments, an oscilloscope and bilingual teaching notes.
+
+![Current desktop interface: a basic diode circuit with the component library, analysis panel and converged DC status](assets/readme/current-desktop.png)
+
+<details>
+<summary>View the mobile interface</summary>
+
+<img src="assets/readme/current-mobile.png" width="390" alt="Mobile diode-circuit canvas with separate circuit, component-library and analysis tabs">
+
+</details>
 
 [![CI](https://github.com/LINYEANSHU/circuit-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/LINYEANSHU/circuit-lab/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-3ddba6.svg)](LICENSE)
-![Dependencies](https://img.shields.io/badge/dependencies-0-5ab0ff.svg)
+[MIT](LICENSE) · Vanilla JavaScript / Canvas · No runtime dependencies · English / 中文
 
-**An interactive electronics circuit lab that runs right in your browser.**
-Built around the core of an undergraduate *Electronic Circuits and Systems* course: semiconductor diodes, I–V characteristics, DC biasing and operating points, small-signal analysis, and op-amp application circuits. Every result is computed live by a real numerical solver (MNA + Newton–Raphson + Backward Euler) — nothing is pre-baked.
+## Run it
 
-Zero dependencies · no build step · double-click to run.
-
-</div>
-
----
-
-## Features
-
-- **Live simulation engine**: Modified Nodal Analysis builds the circuit equations; Newton–Raphson iteration with SPICE junction-voltage limiting (pnjlim), gmin, and source-stepping as fallbacks keeps multi-diode circuits stable; transients integrate implicitly with Backward Euler
-- **AC small-signal analysis**: nonlinear devices are linearized at the DC operating point and the small-signal equivalent circuit is generated automatically (topology-preserving); complex MNA yields H(jω) with log-axis Bode magnitude/phase — plus a "linearization vs true response" experiment that shows exactly where the approximation breaks down
-- **15 built-in experiments**: rectifiers, clippers, clampers, Zener regulation, LED current-limiting, photodetection, voltage doubling, op-amp amplifiers… each with 2 challenge tasks checked **live** against your circuit
-- **Oscilloscope window**: 10×8 graticule with phosphor glow, 4 channels with independent auto V/div, live Vpp / mean / RMS / frequency readouts, **dual cursors** for Δt and 1/Δt, and one-click **CSV export**
-- **Interactive workbench**: drag-and-drop placement, pin-to-pin wiring, T-junctions, probe / IN / OUT markers, node-voltage badges, current-flow animation, undo/redo, and localStorage autosave
-- **Complete device models**: PN / ideal / Zener (reverse breakdown + Zz) / Schottky / LED (color presets) / photodiode (photocurrent) / varactor (voltage-tuned Cj(V)), with temperature 250–450 K linked across every analysis
-- **Bilingual UI (English / 中文)**: follows your browser language by default, switchable from the toolbar button; every explanation — including the per-component physics notes — is hand-polished in both languages
-
-## Quick Start
+Download or clone the repository and open `index.html` directly. On Windows, you can also double-click `start.cmd`. For HTTP access, use Python 3:
 
 ```bash
-# Option 1: open directly (all scripts are classic <script>, runs from file://)
-Double-click index.html      # on Windows you can also run start.cmd
-
-# Option 2: serve locally
-npx serve .
-# or
-python -m http.server 8000   # open http://localhost:8000
+git clone https://github.com/LINYEANSHU/circuit-lab.git
+cd circuit-lab
+python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Any modern Chrome / Edge / Firefox works. Nothing to install, nothing to build, nothing to download at runtime.
+Open **http://127.0.0.1:8000**. Try a modern Chrome, Edge or Firefox. No build step or runtime downloads are needed.
 
-## Built-in Experiments (15 — all still freely editable after loading)
+### Your first observations
 
-| # | Experiment | What you will see |
-|---|------------|-------------------|
-| 1 | Basic Diode Circuit | conduction/cutoff, forward drop |
-| 2 | Diode DC Biasing & Q-Point | operating point Q, dynamic resistance r_d |
-| 3 | Half-Wave Rectifier | positive half only, conduction dead zone |
-| 4 | Bridge Rectifier | four diodes alternating, output at 2×f_in |
-| 5 | Diode Clipper | waveform flattening, transfer kink |
-| 6 | Diode Clamper | peak memory, whole-waveform lift |
-| 7 | Zener Voltage Regulator | reverse breakdown, regulation and its limits |
-| 8 | LED Current-Limiting | color presets, brightness vs current |
-| 9 | Photodiode Circuit | photocurrent→voltage, Cj low-pass |
-| 10 | Small-Signal Analysis: Attenuator | diode→r_d, the small-signal boundary |
-| 11 | Diode OR Gate | power ORing, conduction hand-over |
-| 12 | Voltage Doubler | 2× build-up period by period |
-| 13 | Switch & Meters | click-to-toggle, voltmeter/ammeter |
-| 14 | Inverting Amplifier | virtual ground, A = −Rf/R1 |
-| 15 | Non-Inverting Amplifier | virtual short, A = 1 + Rf/R1 |
+1. Load **Basic Diode Circuit** and inspect its operating point and diode I–V curve in the analysis panel.
+2. Select the resistor or diode, change a parameter in Props, and observe the current and node voltages.
+3. Load **Half-Wave Rectifier** and open the oscilloscope to compare input and output; use the two cursors to measure a time difference.
+4. Switch to small-signal or comparison mode to compare a linearized circuit with the nonlinear response.
 
-## Solver Architecture
+## From schematic to measurements
 
-```
-Schematic geometry (elements + wires)
-   │  union-find: coincident pins/ends, T-junctions, shared ground
-   ▼
-Electrical nodes (netlist.js) ──▶ floating / shorted checks
-   │
-   ▼
-solver.js
-   ├─ DC        : dense MNA LU + Newton–Raphson
-   │              (SPICE pnjlim limiting · gmin · source stepping)
-   ├─ AC        : linearize at Q (smallsig.js) → complex MNA → H(jω)
-   └─ Transient : Backward Euler implicit integration + Newton per step
-                 (capacitor G=C/Δt + memory source, junction caps via charge)
-```
+- **Edit**: place components, wire pins, make T-junctions, add probe and IN / OUT markers, and undo or redo.
+- **Analyze**: DC operating points, I–V curves, AC magnitude and phase, Bode plots, transients, small-signal equivalents and comparisons.
+- **Measure**: four-channel oscilloscope, Vpp / mean / RMS / frequency, dual cursors and CSV export.
+- **Devices**: RLC, voltage and current sources, switches and meters, ideal op-amps, VCCS, and PN, ideal, Zener, Schottky, LED, photodiode and varactor models.
+- **Save**: local autosave, named saves, JSON import / export and schematic PNG export. Imports are checked for structure, numeric parameters and valid probe references.
+- **Use narrow screens**: switch between the circuit, component library and analysis panel from the top bar; each gets the available width.
 
-- Unknowns = non-reference node voltages + voltage-source branch currents + Rs internal nodes
-- Op-amps are ideal nullors (output branch current + virtual-short constraint); VCCS stamps directly into the G matrix
-- Every model parameter (Is/n/Rs/Cj0/φ0/m/BV/Zz/Iph) is editable live in the properties panel, with all analyses updating in real time
+## Fifteen experiments
 
-## Verified Numerical Correctness (sampled)
+Each loaded experiment remains editable and includes challenges evaluated against the current circuit.
 
-| Circuit | Simulated | By hand |
-|---|---|---|
-| 5 V – 1 kΩ – Si diode | V_D=574.5 mV, I_D=4.4255 mA | 0.574 V / 4.426 mA ✓ |
-| Bias + 10 mV AC transfer | −44.79 dB | r_d/(R1+r_d)=27.2/4727 → −44.8 dB ✓ |
-| Half-wave peak (5 V, 1 k) | 4.426 V | 5−0.574 ✓ |
-| Bridge peak (6 V, 1 k) | 4.846 V, output at 2×f_in | 6−2×0.577 ✓ |
-| Zener (12 V, 470 Ω, BV 5.1) | V_out=5.193 V, I_Z=9.29 mA | 5.1+9.3m×10 ✓ |
-| LED (5 V, 330 Ω, red) | 1.97 V / 9.17 mA | (5−2)/330 ✓ |
-| Clamper steady state | output clamped at −0.595 V | −V_D(on) ✓ |
-| r_d∥Cj low-pass corner (Cj(V_Q)) | 1.72 MHz | 1/(2π·r_d·C_j(V_Q)) ✓ |
+| Experiment | What to inspect |
+| --- | --- |
+| Basic diode / DC bias and Q-point | Conduction, voltage drop and dynamic resistance |
+| Half-wave / bridge rectifier | Waveform selection, voltage drops and output frequency |
+| Clipper / clamper | Clipping and DC level shifts |
+| Zener regulator / LED current limiting | Regulation range and device current |
+| Photodiode | Photocurrent and junction capacitance |
+| Small-signal attenuator | Where linearization applies |
+| Diode OR gate / voltage doubler | Supply handover and capacitor charging |
+| Switch and meters | Switching and measurement |
+| Inverting / non-inverting amplifier | Ideal op-amps and feedback gain |
 
-## Operation Cheat Sheet
+## Controls
 
-| Action | How |
-|---|---|
-| Place a component | drag from the left library, or click it then click the canvas |
-| Draw a wire | drag from a pin, or press `W` and click point by point; `Esc` cancels |
-| Rotate / copy / delete | `R` / `Ctrl+C` `Ctrl+V` / `Del`, or the right-click menu |
-| Box-select | drag on empty space; `Shift` adds to the selection |
-| Pan / zoom | drag empty space (or middle-button / Alt+drag) / wheel; `F` fits the view |
-| Probe / IN / OUT | right-click a pin or wire endpoint |
-| Edit parameters | click a component → the Props panel, or double-click it |
-| Switch language | toolbar button at the top right (follows browser language, stored in localStorage) |
+| Action | Control |
+| --- | --- |
+| Place a component | Drag from the library, or click a component then click the canvas |
+| Draw wires | Drag from a pin, or press `W` and connect point by point; `Esc` cancels |
+| Rotate / delete | `R` / `Del` |
+| Copy / paste / undo / redo | `Ctrl+C` / `Ctrl+V` / `Ctrl+Z` / `Ctrl+Y` |
+| Pan / zoom / fit | Middle-button or `Alt` drag / wheel / `F` |
+| Probe / input / output | Right-click a pin or wire endpoint |
+| Edit properties | Select a component and open Props, or double-click it |
+| Oscilloscope / export / language | Top-bar buttons |
 
-## Project Layout
+## Solver and limits
 
-```
-index.html            layout & script loading (with data-i18n anchors)
-css/style.css         dark engineering theme
-js/i18n.js            bilingual framework (dictionaries + language switch)
-js/util.js            physical constants / SI formatting / device junction models / params
-js/netlist.js         schematic geometry → electrical nodes (union-find)
-js/solver.js          MNA + Newton–Raphson DC / complex AC / transient (BE)
-js/smallsig.js        operating-point linearization → small-signal equivalent
-js/symbols.js         standard schematic symbol drawing (incl. small-signal forms)
-js/workbench.js       canvas rendering + all editing interactions
-js/charts.js          lightweight charts (I–V / waveforms / Bode, log axes, hover)
-js/panels.js          9 analysis panels on the right
-js/examples.js        15 built-in experiments (bilingual tasks & descriptions)
-js/explain.js         teaching knowledge base (What/How/Why/Model, bilingual)
-js/scope.js           oscilloscope window (multi-channel + dual cursors + CSV)
-js/app.js             state / toolbar / library / undo / save / boot
-assets/readme/        README visual assets (hero.svg source)
-start.cmd             one-click launcher for index.html on Windows
+`Schematic geometry → union-find electrical nodes → MNA equations → DC / AC / transient`
+
+DC uses Newton–Raphson with junction-voltage limiting, gmin and source stepping. AC linearizes at the DC operating point and solves complex MNA. Transients use implicit Backward Euler integration. Temperature feeds the diode models; ideal op-amps use nullor constraints.
+
+This solver targets small teaching circuits. The op-amp model does not include supply-rail saturation, bandwidth or slew rate. AC small-signal results describe the linear response near the operating point. Large or ill-conditioned circuits can fail to converge; parasitic effects depend on the implemented device model.
+
+Browser storage depends on the site and browser environment. Export a JSON file when you need to retain a circuit.
+
+## Source and checks
+
+| File | Responsibility |
+| --- | --- |
+| [netlist.js](js/netlist.js) / [solver.js](js/solver.js) | Node extraction and numerical solving |
+| [smallsig.js](js/smallsig.js) / [util.js](js/util.js) | Small-signal equivalents, device models and parameters |
+| [workbench.js](js/workbench.js) / [scope.js](js/scope.js) | Schematic interactions and oscilloscope |
+| [document.js](js/document.js) / [app.js](js/app.js) | Import validation, state and storage |
+| [examples.js](js/examples.js) / [panels.js](js/panels.js) | Experiments and analysis UI |
+
+CI uses Node.js 22. Run syntax checks and the existing regression tests in PowerShell:
+
+```powershell
+Get-ChildItem js -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE) { throw $_.FullName } }
+node --test test/document.test.cjs
 ```
 
-## References & Acknowledgements
+Tests cover document validation and DC solves for every built-in experiment, wire-vertex marker round trips, and rejection of malformed structures and numeric parameters. They do not cover all AC / transient accuracy or browser interactions.
 
-- The experiments and explanations follow the teaching arc of an **undergraduate Electronic Circuits and Systems course**: diode physics and the Shockley equation, DC biasing and Q-points, small-signal equivalents, application circuits such as rectifiers/clippers/clampers, and ideal op-amp analysis via the virtual short/virtual open
-- The interaction design borrows from **professional EDA simulation software**: schematic-waveform linkage, probe and cursor measurements, Bode plots and DC sweeps, and SPICE-style solver messages (pnjlim, gmin, source stepping)
-- The tech stack is **vanilla JavaScript (zero dependencies, no build)**: Canvas for the schematic and charts, SVG for icons and symbols, everything running locally
+## Contributors
+
+- [LINYEANSHU](https://github.com/LINYEANSHU)
 
 ## License
 
-[MIT](LICENSE) © 2026 LINYEANSHU
+[MIT](LICENSE) © 2026 LINYEANSHU. No third-party runtime libraries. Experiments follow undergraduate circuit topics: diodes, biasing, small-signal analysis, rectification and ideal op-amps.

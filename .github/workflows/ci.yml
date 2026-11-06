@@ -29,3 +29,6 @@ jobs:
             fi
           done
           exit $fail
+
+      - name: Check document round trips and all experiment DC solves
+        run: node --test test/document.test.cjs

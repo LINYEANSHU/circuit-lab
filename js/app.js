@@ -292,10 +292,23 @@ function buildLibrary(){
   });
 }
 function attachLibDrag(item){
+  item.setAttribute('role','button'); item.tabIndex=0;
+  const selectItem=()=>{
+    if(item.dataset.wiretool) app.wb.setTool('wire');
+    else {
+      app.wb.armed=item.dataset.type;
+      app.setLibArmed(item);
+      app.toast(T('已选择 {name} — 单击画布放置 (Esc 取消)', {name:TN(item.dataset.type)}));
+    }
+    if(window.matchMedia('(max-width:760px)').matches) document.querySelector('[data-view="canvas"]').click();
+  };
+  item.addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();selectItem();}
+  });
   let startX=0, startY=0, dragging=false, ghost=null;
   item.addEventListener('pointerdown', e=>{
     if (item.dataset.wiretool){
-      app.wb.setTool('wire');
+      selectItem();
       return;
     }
     startX=e.clientX; startY=e.clientY;
@@ -327,9 +340,7 @@ function attachLibDrag(item){
         app.wb.placeAt(item.dataset.type, wx, wy);
         app.toast(T('已放置 {name}', {name:TN(item.dataset.type)}),'ok');
       } else if (!dragging){
-        app.wb.armed=item.dataset.type;
-        app.setLibArmed(item);
-        app.toast(T('已选择 {name} — 单击画布放置 (Esc 取消)', {name:TN(item.dataset.type)}));
+        selectItem();
       }
     };
     window.addEventListener('pointermove',move);
@@ -446,8 +457,7 @@ function serialize(){
 }
 function loadJSON(json, silent){
   try{
-    const o=JSON.parse(json);
-    if (!o.circuit) throw new Error(T('格式错误'));
+    const o=CL.documents.parse(json);
     app.state.circuit=o.circuit;
     if (o.settings) Object.assign(app.state.settings, o.settings);
     app.state.exampleDesc=null;
@@ -491,7 +501,8 @@ function bindSaveUI(){
       const list=getSaves();
       list.unshift({name, data:serialize()});
       while(list.length>12) list.pop();
-      localStorage.setItem(LS_SAVES, JSON.stringify(list));
+      try { localStorage.setItem(LS_SAVES, JSON.stringify(list)); }
+      catch(e) { app.toast(T('载入失败: {msg}', {msg:e.message}),'err'); return; }
       app.toast(T('已保存: {name}', {name:esc(name)}),'ok');
       hideMenu();
     });
@@ -504,7 +515,8 @@ function bindSaveUI(){
     menu.querySelectorAll('[data-del]').forEach(m=>{
       m.addEventListener('click', ()=>{
         const list=getSaves(); list.splice(+m.dataset.del,1);
-        localStorage.setItem(LS_SAVES, JSON.stringify(list));
+        try { localStorage.setItem(LS_SAVES, JSON.stringify(list)); }
+        catch(e) { app.toast(T('载入失败: {msg}', {msg:e.message}),'err'); return; }
         hideMenu();
       });
     });
@@ -515,7 +527,10 @@ function bindSaveUI(){
     });
   });
   function getSaves(){
-    try{ return JSON.parse(localStorage.getItem(LS_SAVES)||'[]'); }catch(e){ return []; }
+    try{
+      const list=JSON.parse(localStorage.getItem(LS_SAVES)||'[]');
+      return Array.isArray(list)?list.filter(s=>s&&typeof s.name==='string'&&typeof s.data==='string'):[];
+    }catch(e){ return []; }
   }
   document.getElementById('btnExport').addEventListener('click', ()=>{
     const blob=new Blob([serialize()], {type:'application/json'});
@@ -619,11 +634,22 @@ function boot(){
   CL.panels.init(app);
 
   /* 载入: 自动存档或示例 1 */
-  const saved=localStorage.getItem(LS_KEY);
-  if (saved && !loadJSON(saved, true)) loadExample(0);
+  let saved=null;
+  try { saved=localStorage.getItem(LS_KEY); } catch(e) { /* Storage can be unavailable in private/file sessions. */ }
+  let restored=false;
+  if (saved && !(restored=loadJSON(saved, true))) loadExample(0);
   else if (!saved) loadExample(0);
-  if (saved) app.toast(T('已恢复上次编辑的电路 — 可从示例下拉重新加载内置实验'));
+  if (restored) app.toast(T('已恢复上次编辑的电路 — 可从示例下拉重新加载内置实验'));
   app.setMode('circuit');
+  document.querySelectorAll('#mobileViews button').forEach(button=>{
+    button.addEventListener('click',()=>{
+      document.body.dataset.mobilePanel=button.dataset.view;
+      document.querySelectorAll('#mobileViews button').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+      window.dispatchEvent(new Event('resize'));
+      app.wb&&app.wb.invalidate();
+    });
+  });
+  document.querySelectorAll('button[title]').forEach(button=>button.setAttribute('aria-label',button.title));
   updateSolveStatus();
 }
 document.addEventListener('DOMContentLoaded', boot);
