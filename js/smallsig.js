@@ -103,6 +103,7 @@ function linearize(circuit, net, dc, freq){
         if (el.type==='varactor'){
           const cj = jr? jr.cj : (el.params.cj0||0);
           if (cj>0) ssElems.push({kind:'C', a:aJ, b:kJ, c:cj, origId:el.id});
+          if (Rs>0) ssElems.push({kind:'R', a, b:aJ, g:1/Rs, origId:el.id});
           diodeInfo.set(el.id,{vj: jr?jr.vj:(dc.elemRes.get(el.id)?.v||0), id:0, gd:0, rd:Infinity, cj,
             note: T('变容二极管: DC 开路, 小信号仅剩结电容 Cj(V_Q) = Cj0/(1−V_Q/φ0)^m')});
           mapping.push({elId:el.id, name:el.name, ruleKey:'varactor.cj', rule:T('变容二极管 → 结电容 Cj(V_Q)'), val:fmt(cj,'F')});

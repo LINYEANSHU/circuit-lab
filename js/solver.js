@@ -298,7 +298,7 @@ function solveDC(circuit, net, T, opts={}){
 
   return { ok:true, nv, elemRes, junc, iters:r.it, warnings,
            nNode, nInt, intOf, N, models,
-           totalDiss: [...elemRes.values()].reduce((s,o)=>s+o.p,0) };
+           totalDiss: [...elemRes.values()].reduce((s,o)=>s+(o.p>0?o.p:0),0) };
 
   /* 缩放源版本 (牛顿迭代与 source stepping 共用; scale=1 即正常求解)
      返回复用缓冲 xBuf — 调用方在下次调用前须拷贝走 (nrLoop 用 x.set 拷贝) */
@@ -382,6 +382,8 @@ function solveAC(nAll, ssElems, freq){
     if (a>=0){ br[a]-=ir; bi[a]-=ii; }
     if (b>=0){ br[b]+=ir; bi[b]+=ii; }
   };
+
+  for (let i=0;i<nAll;i++) stG(i,-1,GMIN_N,0);
 
   for (const e of ssElems){
     const a=e.a>0?e.a-1:-1, b=e.b>0?e.b-1:-1;
@@ -510,9 +512,9 @@ function runTransient(circuit, net, dc0, T, cfg){
     const sv=(a,b,k,E)=>{ if(a>=0){G0[a][k]+=1;G0[k][a]+=1;} if(b>=0){G0[b][k]-=1;G0[k][b]-=1;} r0[k]+=E; };
     for (let i=0;i<nNode+nInt;i++) sg(i,-1,GMIN_N);
     for (const el of res){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; sg(a,b,1/Math.max(el.params.R,1e-12)); }
-    for (const el of vsrcs){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; sv(a,b,vsrcs.indexOf(el), srcV(el,0)); }
+    for (const el of vsrcs){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; sv(a,b,nNode+nInt+vsrcs.indexOf(el), srcV(el,0)); }
     for (const el of isrcs){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; si(a,b, srcV(el,0)); }
-    for (const el of inds){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; sv(a,b,vsrcs.length+inds.indexOf(el),0); }
+    for (const el of inds){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; sv(a,b,nNode+nInt+vsrcs.length+inds.indexOf(el),0); }
     for (const d of diodes){
       const Rs=d.params.Rs||0, aP=net.pn(d,0), kP=net.pn(d,1);
       if (aP==null&&kP==null) continue;
@@ -536,7 +538,29 @@ function runTransient(circuit, net, dc0, T, cfg){
       if (d>=0){ if (a>=0) G0[d][a]+=gm; if (b>=0) G0[d][b]-=gm; }
     }
     const xr = luReal(G0.map(r=>Float64Array.from(r)), Float64Array.from(r0), N0);
-    x = xr || new Float64Array(N);
+    x = new Float64Array(N);
+    if (xr) {
+      const nPrefix = nNode + nInt + vsrcs.length;
+      for (let i = 0; i < nPrefix; i++) x[i] = xr[i];
+      for (let i = 0; i < opamps.length; i++) x[nPrefix + i] = xr[nPrefix + inds.length + i];
+      const nv0 = i => i > 0 ? xr[i - 1] : 0;
+      for (const el of caps) {
+        const st = capSt.get(el.id);
+        st.v = nv0(net.pn(el, 0)) - nv0(net.pn(el, 1));
+        st.q = st.v * el.params.C;
+      }
+      for (const d of diodes) {
+        if (!models.get(d.id).hasCj) continue;
+        const st = capSt.get(d.id);
+        const Rs = d.params.Rs || 0;
+        const vD = nv0(net.pn(d, 0)) - nv0(net.pn(d, 1));
+        const vj = Rs > 0 ? solveJunctionV(models.get(d.id), Rs, vD) : vD;
+        st.v = vj; st.q = models.get(d.id).q(vj);
+      }
+      for (let i = 0; i < inds.length; i++) {
+        indSt.set(inds[i].id, xr[nPrefix + i]);
+      }
+    }
   }
 
   /* 输出轨迹 */
@@ -568,7 +592,8 @@ function runTransient(circuit, net, dc0, T, cfg){
               const vD = nv(net.pn(el,0)) - nv(net.pn(el,1));
               const vj = Rs>0 ? solveJunctionV(models.get(el.id),Rs,vD) : vD;
               val = models.get(el.id).iv(vj);
-            } else if (el.type==='vdc'||el.type==='vac'||el.type==='ammeter'||el.type==='sw') val = xx[vIdx(el)];
+            } else if (el.type==='vdc'||el.type==='vac'||el.type==='ammeter') val = xx[vIdx(el)];
+            else if (el.type==='sw') val = el.params.closed ? xx[vIdx(el)] : 0;
             else if (el.type==='ind') val = indSt.get(el.id);
             else if (el.type==='res') val = (nv(net.pn(el,0))-nv(net.pn(el,1)))/el.params.R;
             else if (el.type==='opamp') val = -xx[opIdx(el)];   // 流出 OUT 的电流
