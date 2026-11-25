@@ -2,6 +2,29 @@
 (function(){
 'use strict';
 const CL=window.CL;
+const REF_KEYS=['probes','ins','outs'];
+function validRefs(c){
+  const elements=new Map(c.elements.map(e=>[e.id,e]));
+  const wires=new Map(c.wires.map(w=>[w.id,w]));
+  return ref=>{
+    if(ref?.kind==='pin'){
+      const e=elements.get(ref.elemId);
+      return !!e&&Number.isInteger(ref.pinIdx)&&ref.pinIdx>=0&&ref.pinIdx<CL.util.TYPES[e.type].pins.length;
+    }
+    if(ref?.kind==='wv'){
+      const w=wires.get(ref.wireId);
+      return !!w&&Number.isInteger(ref.vi)&&ref.vi>=0&&ref.vi<w.pts.length;
+    }
+    return false;
+  };
+}
+function pruneRefs(c){
+  const valid=validRefs(c);
+  for(const key of REF_KEYS) c[key]=c[key].filter(valid);
+}
+function serialize({circuit, settings, exampleId}){
+  return JSON.stringify({version:1,circuit,settings,exampleId});
+}
 function parse(json){
   const data=JSON.parse(json);
   const c=data&&data.circuit;
@@ -22,18 +45,9 @@ function parse(json){
     if(!w||typeof w.id!=='string'||!w.id||ids.has(w.id)||!Array.isArray(w.pts)||w.pts.length<2||!w.pts.every(point)) fail();
     ids.add(w.id);
   }
-  for(const key of ['probes','ins','outs']){
-    if(c[key]!==undefined&&!Array.isArray(c[key])) fail();
-    for(const ref of c[key]||[]){
-      if(!ref||!['pin','wv'].includes(ref.kind)) fail();
-      if(ref.kind==='pin'){
-        const e=c.elements.find(e=>e.id===ref.elemId);
-        if(!e||!Number.isInteger(ref.pinIdx)||ref.pinIdx<0||ref.pinIdx>=CL.util.TYPES[e.type].pins.length) fail();
-      } else {
-        const wire=c.wires.find(w=>w.id===ref.wireId);
-        if(!wire||!Number.isInteger(ref.vi)||ref.vi<0||ref.vi>=wire.pts.length) fail();
-      }
-    }
+  const valid=validRefs(c);
+  for(const key of REF_KEYS){
+    if(c[key]!==undefined&&(!Array.isArray(c[key])||!c[key].every(valid))) fail();
   }
   const settings={};
   if(data.settings!==undefined){
@@ -51,7 +65,8 @@ function parse(json){
       }
     }
   }
-  return {circuit:{...c,probes:c.probes||[],ins:c.ins||[],outs:c.outs||[],rev:Number.isFinite(c.rev)?c.rev:0},settings};
+  const exampleId=CL.examples?.list.find(ex=>ex.id===data.exampleId)?.id;
+  return {circuit:{...c,probes:c.probes||[],ins:c.ins||[],outs:c.outs||[],rev:Number.isFinite(c.rev)?c.rev:0},settings,exampleId};
 }
-CL.documents={parse};
+CL.documents={parse,pruneRefs,serialize};
 })();

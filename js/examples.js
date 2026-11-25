@@ -564,6 +564,36 @@ const EXAMPLES = [
     {id:'t2', text:'把输入 DC 偏置设为 0.5V, 输出 DC = (1+Rf/R1)×0.5 ±0.25V', hint:'同相放大器同样放大直流偏置 — 在「工作点」页核对输出电压。'},
   ],
 },
+{
+  id:'rc-filter', name:'16 · RC 低通滤波器设计',
+  desc:'用 R1 和 C1 把电路调成截止频率约 400 Hz 的低通滤波器。打开「任务」查看验收条件，到「频率响应」运行扫频，观察通带、截止点和阻带。',
+  build(){
+    const b=builder();
+    const V=b.el('vac',140,260,3,{ac:1,freq:400});
+    const R=b.el('res',260,200,0,{R:1000});
+    const C=b.el('cap',370,260,1,{C:100e-9});
+    b.w([140,230],[140,200],[230,200]);
+    b.w([290,200],[370,200],[370,230]);
+    b.w([140,290],[140,320],[370,320],[370,290]);
+    b.el('gnd',260,334);
+    b.ins.push(b.pin(V,0));
+    b.outs.push(b.pin(C,0));
+    b.probes.push(b.pin(V,0),b.pin(C,0));
+    return b;
+  },
+  en:{
+    name:'16 · RC Low-Pass Filter Design',
+    desc:'Tune R1 and C1 for a low-pass filter with a cutoff near 400 Hz. Read the acceptance criteria under Challenges and run a sweep under Frequency Response to inspect the passband, cutoff, and stopband.',
+    tasks:[
+      {id:'response',text:'Meet all three targets together: |H(40 Hz)| ≥ 0.98, |H(400 Hz)| = 0.68–0.74, and |H(4 kHz)| ≤ 0.12.',
+       hint:'The target at 400 Hz is about −3 dB. Use f_c = 1/(2πR₁C₁) to choose a starting value, then check the sweep.'},
+    ],
+  },
+  tasks:[
+    {id:'response',text:'同时满足三项指标：|H(40 Hz)| ≥ 0.98、|H(400 Hz)| 在 0.68–0.74 之间、|H(4 kHz)| ≤ 0.12。',
+     hint:'400 Hz 处约为 −3 dB。先用 f_c = 1/(2πR₁C₁) 估算起始值，再用扫频核对。'},
+  ],
+},
 ];
 
 
@@ -695,6 +725,13 @@ const CHECKS = {
                if (!Rf||!R1) return false;
                const expect=(1+Rf.params.R/R1.params.R)*0.5;
                const v=vOut(c.st); return v!=null && Math.abs(v-expect)<=0.25; },
+  },
+  'rc-filter': {
+    response: ({st}) => {
+      const gain=f=>CL.solver.solveTransfer(st.ss,st.inNode,st.outNode,f)?.mag;
+      const pass=gain(40), cutoff=gain(400), stop=gain(4000);
+      return pass>=0.98 && cutoff>=0.68 && cutoff<=0.74 && stop<=0.12;
+    },
   },
 };
 for (const ex of EXAMPLES){

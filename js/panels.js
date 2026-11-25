@@ -155,11 +155,11 @@ BUILD.props=(body)=>{
     const setT=body.querySelector('#setT');
     const upd=()=>{ body.querySelector('#setTv').textContent = `${setT.value} K (${(+setT.value-273.15).toFixed(0)} °C)`; };
     upd();
-    setT.addEventListener('input', ()=>{ st.settings.T=+setT.value; upd(); app.recompute(); });
+    setT.addEventListener('input', ()=>{ st.settings.T=+setT.value; upd(); app.recompute(); app.scheduleAutosave(); });
     const f0=body.querySelector('#setF0');
     f0.addEventListener('change', ()=>{
       const v=CL.util.parseVal(f0.value);
-      if (isFinite(v)&&v>0){ st.settings.f0=v; app.recompute(); }
+      if (isFinite(v)&&v>0){ st.settings.f0=v; app.recompute(); app.scheduleAutosave(); }
     });
     const stats=body.querySelector('#circuitStats');
     const S=st.circuit;
@@ -183,7 +183,7 @@ function paramRowHTML(e,d,adv){
     <label>${pl.main}<small>${pl.sub}</small></label>
     ${slider}
     <input type="text" data-num="${d.k}" value="${Math.abs(val)<1e6? +val.toPrecision(5): val.toExponential(3)}">
-    <select data-unit="${d.k}">${(UFAM[fam]||[['','']]).map(x=>`<option${x[0]===u[0]?' selected':''}>${x[0]}</option>`).join('')}</select>
+    <select data-unit="${d.k}">${(UFAM[fam]||UFAM['']).map(x=>`<option value="${x[1]}"${x[0]===u[0]?' selected':''}>${x[0]}</option>`).join('')}</select>
   </div>`;
 }
 function bindParamRows(body, e){
@@ -193,8 +193,7 @@ function bindParamRows(body, e){
     const unit=row.querySelector('[data-unit]');
     const range=row.querySelector('[data-range]');
     const apply=()=>{
-      const mult=CL.util.UNIT_MULT[{'Hz':'', 'kHz':'k','MHz':'M','G':'G'}[unit.value] ?? unit.value] ?? CL.util.parseUnitFallback(unit.value);
-      const v=CL.util.parseVal(num.value)*mult;
+      const v=CL.util.parseVal(num.value)*Number(unit.value);
       if (isFinite(v)){ app.paramChanged(e, k, v); }
     };
     num.addEventListener('change', apply);
@@ -206,8 +205,6 @@ function bindParamRows(body, e){
     });
   });
 }
-CL.util.UNIT_MULT = CL.util.UNIT_MULT||{};
-CL.util.parseUnitFallback = u=>({'':1,'k':1e3,'M':1e6,'G':1e9,'m':1e-3,'µ':1e-6,'n':1e-9,'p':1e-12}[u]??1);
 
 REFRESH.props=(body)=>{
   const sel=app.getSelectedElements();
@@ -500,7 +497,7 @@ BUILD.ss=(body)=>{
     const u=body.querySelector('#ssF0u').value;
     const mult={'Hz':1,'kHz':1e3,'MHz':1e6}[u]||1;
     const v=CL.util.parseVal(f0.value)*mult;
-    if (v>0){ app.state.settings.f0=v; app.recompute(); }
+    if (Number.isFinite(v)&&v>0){ app.state.settings.f0=v; app.recompute(); app.scheduleAutosave(); }
   });
   body.querySelector('#btnGenSS').addEventListener('click', ()=>app.setMode('ss'));
   body.querySelector('#btnCmpSS').addEventListener('click', ()=>app.setMode('compare'));

@@ -418,6 +418,22 @@ function solveAC(nAll, ssElems, freq){
   return r;   // xr/xi 按 [节点 | 支路] 排列
 }
 
+/* 单频传递函数 H(jω) = Vout/Vin */
+function solveTransfer(ss, inNode, outNode, frequency){
+  if(!ss||!Number.isInteger(inNode)||inNode<=0||!Number.isInteger(outNode)||outNode<0) return null;
+  const x=solveAC(ss.nAll, ss.ssElems, frequency);
+  if(!x) return null;
+  const vin={re:x.xr[inNode-1],im:x.xi[inNode-1]};
+  const vout={re:outNode>0?x.xr[outNode-1]:0,im:outNode>0?x.xi[outNode-1]:0};
+  const den=vin.re*vin.re+vin.im*vin.im;
+  if(!(den>1e-30)) return null;
+  const re=(vout.re*vin.re+vout.im*vin.im)/den;
+  const im=(vout.im*vin.re-vout.re*vin.im)/den;
+  const mag=Math.hypot(re,im);
+  if(!Number.isFinite(mag)) return null;
+  return {mag,dB:mag>1e-14?20*Math.log10(mag):-280,ph:CL.util.deg(Math.atan2(im,re)),vout};
+}
+
 /* 频率扫描 → H(jω) = Vout/Vin */
 function acSweep(nAll, ssElems, inNode, outNode, fmin, fmax, pts){
   const f=[], dB=[], ph=[],Href=[],Him=[];
@@ -711,5 +727,5 @@ function runTransient(circuit, net, dc0, T, cfg){
   function fmtT(t){ return t<1e-3? (t*1e6).toFixed(1)+'µs' : t<1? (t*1e3).toFixed(2)+'ms' : t.toFixed(2)+'s'; }
 }
 
-CL.solver = { solveDC, solveAC, acSweep, runTransient, luReal, luComplex, pnjlim };
+CL.solver = { solveDC, solveAC, solveTransfer, acSweep, runTransient, luReal, luComplex, pnjlim };
 })();

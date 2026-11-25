@@ -27,7 +27,6 @@ function create(canvas, app){
     armed:null,           // 待放置元件类型
     selection:[],         // [{kind:'elem'|'wire', id}]
     clipboard:null,
-    needRender:true,
     mouse:{x:0,y:0,wx:0,wy:0},
     panBtn:null,
   };
@@ -55,18 +54,30 @@ function create(canvas, app){
     new ResizeObserver(()=>{ resize(); invalidate(); }).observe(canvas.parentElement);
   }
 
-  function invalidate(){ W.needRender=true; }
-  function tick(){
-    if (W.needRender || (app.state.settings.animCurrent && app.state.dc && app.state.dc.ok)){
-      W.needRender=false;
-      render(performance.now());
-    }
-    requestAnimationFrame(tick);
+  let frame=null, animatedDC=null, hasFlow=false;
+  function currentOf(el, dc){
+    const i=dc.elemRes.get(el.id)?.i;
+    return el.type!=='gnd'&&Number.isFinite(i)&&Math.abs(i)>1e-12? i : 0;
   }
+  function invalidate(){
+    if (frame===null&&!document.hidden) frame=requestAnimationFrame(tick);
+  }
+  function tick(time){
+    frame=null;
+    if (document.hidden||!W.w||!W.h) return;
+    render(time);
+    const st=app.state;
+    if (st.mode==='ss'||!st.settings.animCurrent||!st.dc?.ok) return;
+    if (animatedDC!==st.dc){
+      animatedDC=st.dc;
+      hasFlow=st.circuit.elements.some(el=>currentOf(el,st.dc)!==0);
+    }
+    if (hasFlow) invalidate();
+  }
+  document.addEventListener('visibilitychange',invalidate);
 
   /* ══════════ 渲染 ══════════ */
   function render(time){
-    resize();
     const dpr=window.devicePixelRatio||1;
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0,0,W.w,W.h);
@@ -222,10 +233,8 @@ function create(canvas, app){
       }
       /* 电流动画箭头 */
       if (st.settings.animCurrent && st.dc && st.dc.ok && !opt.ss){
-        const dcv = st.dc.elemRes.get(el.id);
-        if (dcv && isFinite(dcv.i) && Math.abs(dcv.i)>1e-12 && el.type!=='gnd'){
-          drawCurrentFlow(el, dcv.i, c, time);
-        }
+        const i=currentOf(el,st.dc);
+        if (i) drawCurrentFlow(el,i,c,time);
       }
     }
     /* 探针 / 输入输出 标记 */
@@ -615,6 +624,7 @@ function create(canvas, app){
     const delWires=new Set(W.selection.filter(s=>s.kind==='wire').map(s=>s.id));
     S.elements=S.elements.filter(e=>!delEls.has(e.id));
     S.wires=S.wires.filter(w=>!delWires.has(w.id));
+    CL.documents.pruneRefs(S);
     W.selection=[];
     app.touchCircuit();
     app.setSelection([]);
@@ -1095,7 +1105,12 @@ function create(canvas, app){
   function fitView(){
     resize();
     const S=app.state.circuit;
-    if (!S.elements.length && !S.wires.length){ W.view={x:400,y:280,zoom:1}; invalidate(); return; }
+    if (!S.elements.length && !S.wires.length){
+      Object.assign(W.view,{x:400,y:280,zoom:1});
+      updateZoomLabel();
+      invalidate();
+      return;
+    }
     let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
     for (const el of S.elements){
       const d=TYPES[el.type];
@@ -1145,7 +1160,7 @@ function create(canvas, app){
   }
 
   resize();
-  requestAnimationFrame(tick);
+  invalidate();
 
   return {
     W,

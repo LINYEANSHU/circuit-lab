@@ -104,6 +104,7 @@ button svg{flex:none}
 .menu .mi{padding:7px 12px;cursor:pointer;font-size:12.5px;white-space:nowrap;color:var(--txt);border-radius:6px;
   display:flex;align-items:center;gap:8px}
 .menu .mi:hover{background:var(--acc-dim);color:var(--acc-strong)}
+.menu button.mi{width:100%;border:0;background:transparent;text-align:left;font-family:inherit}
 .menu .mi.danger:hover{background:rgba(255,112,102,.12);color:var(--err)}
 .menu .msep{height:1px;background:var(--line);margin:4px 6px} /* taste-skill-ignore: 菜单分组线 */
 .menu .mi .sub{color:var(--txt3);font-size:11px;margin-left:auto;padding-left:14px}

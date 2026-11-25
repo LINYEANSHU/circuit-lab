@@ -10,6 +10,18 @@ const exName = ex => pick(ex.name, ex.en && ex.en.name);
 const LS_KEY='circuitLab.autosave.v1';
 const LS_SAVES='circuitLab.saves.v1';
 const LS_TASKS='circuitLab.tasks.v1';
+const DISPLAY_SETTINGS={tglGrid:'showGrid',tglNodeV:'showNodeV',tglCurAnim:'animCurrent'};
+
+function readTasks(){
+  try{
+    const stored=JSON.parse(localStorage.getItem(LS_TASKS)||'{}');
+    const entries=CL.examples.list.map(ex=>{
+      const values=stored?.[ex.id];
+      return [ex.id, Array.isArray(values)? ex.tasks.filter(t=>values.includes(t.id)).map(t=>t.id) : []];
+    });
+    return Object.fromEntries(entries);
+  }catch(e){ return {}; }
+}
 
 const app = {
   state:{
@@ -21,7 +33,7 @@ const app = {
     activeTab:'props', cursor:null, exampleDesc:null,
   },
   wb:null, undoStack:[], redoStack:[], libArmed:null,
-  taskDone:(()=>{ try{ return JSON.parse(localStorage.getItem(LS_TASKS)||'{}'); }catch(e){ return {}; } })(),
+  taskDone:readTasks(),
 };
 
 /* ── 命名 ── */
@@ -40,10 +52,12 @@ app.pushUndo=function(){
   app.redoStack.length=0;
 };
 function restoreSnapshot(json){
+  const rev=app.state.circuit.rev+1;
   app.state.circuit=JSON.parse(json);
-  app.state.circuit.rev=(app.state.circuit.rev||0)+1;
+  app.state.circuit.rev=rev;
   app.setSelection([]);
   app.recompute(true);
+  app.scheduleAutosave();
 }
 app.undo=function(){
   if (!app.undoStack.length) return;
@@ -99,12 +113,12 @@ app.nodeOfTerm=function(ref){
 };
 
 /* ══════════ 重新计算流水线 ══════════ */
-let recomputing=false;
 app.recompute=function(structural){
   const st=app.state;
   st.net=CL.netlist.build(st.circuit);
   st.dc=CL.solver.solveDC(st.circuit, st.net, st.settings.T);
   st.ss=null; st.ssDisplay=new Map(); st.acH=null; st.linSource=null;
+  st.inNode=null; st.outNode=null;
   if (st.dc.ok){
     st.ss=CL.smallsig.linearize(st.circuit, st.net, st.dc, st.settings.f0);
     buildSSDisplay();
@@ -112,20 +126,7 @@ app.recompute=function(structural){
     st.inNode=st.circuit.ins.length? app.nodeOfTerm(st.circuit.ins[0]) : null;
     st.outNode=st.circuit.outs.length? app.nodeOfTerm(st.circuit.outs[0]) : null;
     /* H(f0) */
-    if (st.inNode!=null && st.outNode!=null){
-      const x=CL.solver.solveAC(st.ss.nAll, st.ss.ssElems, st.settings.f0);
-      if (x){
-        const vin={re:st.inNode>0?x.xr[st.inNode-1]:0, im:st.inNode>0?x.xi[st.inNode-1]:0};
-        const vout={re:st.outNode>0?x.xr[st.outNode-1]:0, im:st.outNode>0?x.xi[st.outNode-1]:0};
-        const den=vin.re*vin.re+vin.im*vin.im;
-        if (den>1e-30){
-          const Hr=(vout.re*vin.re+vout.im*vin.im)/den;
-          const Hi=(vout.im*vin.re-vout.re*vin.im)/den;
-          const mag=Math.hypot(Hr,Hi);
-          st.acH={mag, dB: mag>1e-14?20*Math.log10(mag):-280, ph: Math.atan2(Hi,Hr)*180/Math.PI, vout};
-        }
-      }
-    }
+    st.acH=CL.solver.solveTransfer(st.ss,st.inNode,st.outNode,st.settings.f0);
   }
   /* 线性化演示用: 第一个带 AC 分量的电压源 */
   st.linSource = st.circuit.elements.find(e=>isVSourceType(e.type) && (e.params.ac||0)>0) || null;
@@ -374,6 +375,7 @@ app.openContextMenu=function(x,y,hit){
   } else if (hit&&hit.type==='wire'){
     add(T('删除导线'), ()=>{ app.pushUndo();
       app.state.circuit.wires=app.state.circuit.wires.filter(w=>w.id!==hit.id);
+      CL.documents.pruneRefs(app.state.circuit);
       app.structuralChange(); }, 'danger');
     /* 导线两端点作为探针/输入/输出 */
     const w=app.state.circuit.wires.find(x=>x.id===hit.id);
@@ -390,6 +392,7 @@ app.openContextMenu=function(x,y,hit){
       add(T('设为输出节点'), ()=>setFlag('outs', {kind:'wv', wireId:w.id, vi:hit.idx}));
       add(T('删除导线'), ()=>{ app.pushUndo();
         app.state.circuit.wires=app.state.circuit.wires.filter(x=>x.id!==w.id);
+        CL.documents.pruneRefs(app.state.circuit);
         app.structuralChange(); }, 'danger');
     }
   } else {
@@ -421,12 +424,16 @@ app.openContextMenu=function(x,y,hit){
 function hideMenu(){
   document.getElementById('ctxMenu').classList.add('hidden');
   document.getElementById('saveMenu').classList.add('hidden');
+  document.getElementById('btnSave').setAttribute('aria-expanded','false');
 }
 window.addEventListener('pointerdown', e=>{
   const m1=document.getElementById('ctxMenu');
   const m2=document.getElementById('saveMenu');
   if (!m1.contains(e.target)) m1.classList.add('hidden');
-  if (!m2.contains(e.target) && e.target.id!=='btnSave') m2.classList.add('hidden');
+  if (!m2.contains(e.target) && e.target.id!=='btnSave'){
+    m2.classList.add('hidden');
+    document.getElementById('btnSave').setAttribute('aria-expanded','false');
+  }
 });
 function addProbe(ref){
   app.pushUndo();
@@ -448,83 +455,135 @@ function setFlag(kind, ref){
 /* ══════════ 保存 / 载入 ══════════ */
 app.scheduleAutosave=function(){
   clearTimeout(app._asT);
-  app._asT=setTimeout(()=>{
-    try{ localStorage.setItem(LS_KEY, JSON.stringify({circuit:app.state.circuit, settings:app.state.settings})); }catch(e){}
-  }, 600);
+  app._asT=setTimeout(flushAutosave, 600);
 };
-function serialize(){
-  return JSON.stringify({version:1, circuit:app.state.circuit, settings:app.state.settings});
-}
-function loadJSON(json, silent){
+function flushAutosave(){
+  if (app._asT==null) return;
+  clearTimeout(app._asT);
+  app._asT=null;
   try{
-    const o=CL.documents.parse(json);
-    app.state.circuit=o.circuit;
-    if (o.settings) Object.assign(app.state.settings, o.settings);
-    app.state.exampleDesc=null;
-    app.undoStack.length=0; app.redoStack.length=0;
-    app.setSelection([]);
-    app.recompute(true);
-    app.fitView();
-    if (!silent) app.toast(T('电路已载入'),'ok');
-    return true;
+    localStorage.setItem(LS_KEY, serialize());
+    app._autosaveFailed=false;
   }catch(e){
-    app.toast(T('载入失败: {msg}', {msg:e.message}),'err');
-    return false;
+    if (!app._autosaveFailed) app.toast(T('自动保存失败。请导出电路文件备份。'),'warn');
+    app._autosaveFailed=true;
   }
 }
+function serialize(){
+  return CL.documents.serialize(app.state);
+}
+function setActiveExample(ex){
+  app.state.exampleId=ex?.id;
+  app.state.exampleDesc=ex?pick(ex.desc,ex.en?.desc):null;
+  const sel=document.getElementById('exampleSelect');
+  sel.selectedIndex=ex? CL.examples.list.indexOf(ex) : -1;
+}
+function syncDisplaySettings(){
+  for (const [id,key] of Object.entries(DISPLAY_SETTINGS)){
+    const button=document.getElementById(id);
+    button.classList.toggle('on',app.state.settings[key]);
+    button.setAttribute('aria-pressed',String(app.state.settings[key]));
+  }
+}
+function loadJSON(json, silent){
+  let o;
+  try{
+    o=CL.documents.parse(json);
+  }catch(e){
+    app.toast(T('载入失败: {msg}', {msg:esc(e.message)}),'err');
+    return false;
+  }
+  app.state.circuit=o.circuit;
+  Object.assign(app.state.settings, o.settings);
+  setActiveExample(CL.examples.list.find(ex=>ex.id===o.exampleId));
+  resetWorkspace();
+  if (!silent){
+    app.scheduleAutosave();
+    app.toast(T('电路已载入'),'ok');
+  }
+  return true;
+}
+function resetWorkspace(){
+  app.state.tranResult=null;
+  app.state.acSweep=null;
+  app.undoStack.length=0; app.redoStack.length=0;
+  app.wb.selection=[];
+  syncDisplaySettings();
+  app.recompute(true);
+  app.fitView();
+}
 app.fitView=function(){ if (app.wb) app.wb.fitView(); };
-app.toggleGrid=function(){
-  app.state.settings.showGrid=!app.state.settings.showGrid;
-  document.getElementById('tglGrid').classList.toggle('on', app.state.settings.showGrid);
+function toggleDisplaySetting(key){
+  app.state.settings[key]=!app.state.settings[key];
+  syncDisplaySettings();
+  app.scheduleAutosave();
   app.wb.invalidate();
-};
+}
+app.toggleGrid=()=>toggleDisplaySetting('showGrid');
 
 function bindSaveUI(){
   const btn=document.getElementById('btnSave');
   const menu=document.getElementById('saveMenu');
   btn.addEventListener('click', ()=>{
     menu.classList.toggle('hidden');
-    if (menu.classList.contains('hidden')) return;
+    const open=!menu.classList.contains('hidden');
+    btn.setAttribute('aria-expanded',String(open));
+    if (!open) return;
     const saves=getSaves();
     menu.innerHTML=`
       <div class="mtitle">${T('保存当前电路')}</div>
-      <input id="saveName" placeholder="${T('电路名称…')}">
-      <div class="mi" id="doSave">${T('保存到浏览器')}</div>
+      <input id="saveName" aria-label="${T('电路名称…')}" placeholder="${T('电路名称…')}">
+      <button type="button" class="mi" id="doSave">${T('保存到浏览器')}</button>
       <div class="msep"></div>
       <div class="mtitle">${T('已保存 ({n})', {n:saves.length})}</div>
-      ${saves.map((s,i)=>`<div class="mi" data-load="${i}">${esc(s.name)}<span class="sub">${T('打开')}</span></div>
-        <div class="mi danger" data-del="${i}">${T('删除 {name}', {name:esc(s.name)})}</div>`).join('')}
-      <div class="msep"></div>
-      <div class="mi" id="loadExample0">${T('恢复当前示例')}</div>`;
+      ${saves.map((s,i)=>`<button type="button" class="mi" data-load="${i}">${esc(s.name)}<span class="sub">${T('打开')}</span></button>
+        <button type="button" class="mi danger" data-del="${i}">${T('删除 {name}', {name:esc(s.name)})}</button>`).join('')}
+      ${app.state.exampleId?`<div class="msep"></div><button type="button" class="mi" id="loadExample0">${T('恢复当前示例')}</button>`:''}`;
+    menu.querySelector('#saveName').focus();
     menu.querySelector('#doSave').addEventListener('click', ()=>{
       const name=menu.querySelector('#saveName').value.trim()||T('电路 {n}', {n:saves.length+1});
       const list=getSaves();
       list.unshift({name, data:serialize()});
       while(list.length>12) list.pop();
       try { localStorage.setItem(LS_SAVES, JSON.stringify(list)); }
-      catch(e) { app.toast(T('载入失败: {msg}', {msg:e.message}),'err'); return; }
+      catch(e) { app.toast(T('保存失败。请导出电路文件备份。'),'err'); return; }
       app.toast(T('已保存: {name}', {name:esc(name)}),'ok');
+      app.scheduleAutosave();
+      flushAutosave();
       hideMenu();
+      btn.focus();
     });
     menu.querySelectorAll('[data-load]').forEach(m=>{
       m.addEventListener('click', ()=>{
-        loadJSON(getSaves()[+m.dataset.load].data);
-        hideMenu();
+        if (loadJSON(saves[+m.dataset.load].data)){
+          hideMenu();
+          btn.focus();
+        }
       });
     });
     menu.querySelectorAll('[data-del]').forEach(m=>{
       m.addEventListener('click', ()=>{
-        const list=getSaves(); list.splice(+m.dataset.del,1);
+        const entry=saves[+m.dataset.del];
+        const list=getSaves();
+        const index=list.findIndex(s=>s.name===entry.name&&s.data===entry.data);
+        if (index<0){ hideMenu(); btn.focus(); return; }
+        list.splice(index,1);
         try { localStorage.setItem(LS_SAVES, JSON.stringify(list)); }
-        catch(e) { app.toast(T('载入失败: {msg}', {msg:e.message}),'err'); return; }
+        catch(e) { app.toast(T('无法删除存档。'),'err'); return; }
         hideMenu();
+        btn.focus();
       });
     });
-    menu.querySelector('#loadExample0').addEventListener('click', ()=>{
+    menu.querySelector('#loadExample0')?.addEventListener('click', ()=>{
       const idx=document.getElementById('exampleSelect').selectedIndex;
       loadExample(idx);
       hideMenu();
+      btn.focus();
     });
+  });
+  menu.addEventListener('keydown', e=>{
+    if (e.key==='Escape'){ hideMenu(); btn.focus(); e.stopPropagation(); }
+    if (e.key==='Enter'&&e.target.id==='saveName'){ e.preventDefault(); menu.querySelector('#doSave').click(); }
   });
   function getSaves(){
     try{
@@ -549,24 +608,23 @@ function bindSaveUI(){
     if (!f) return;
     const r=new FileReader();
     r.onload=()=>loadJSON(r.result);
+    r.onerror=()=>app.toast(T('无法读取电路文件。'),'err');
     r.readAsText(f);
     e.target.value='';
   });
 }
 
 /* ══════════ 示例 ══════════ */
-function loadExample(idx){
+function loadExample(idx, initial=false){
   const ex=CL.examples.list[idx];
   if (!ex) return;
-  app.state.exampleId=ex.id;
+  setActiveExample(ex);
   const built=ex.build();
   app.state.circuit={elements:built.elements, wires:built.wires,
     probes:built.probes, ins:built.ins, outs:built.outs, rev:0};
-  app.state.exampleDesc = pick(ex.desc, ex.en && ex.en.desc);
-  app.undoStack.length=0; app.redoStack.length=0;
-  app.setSelection([]);
-  app.recompute(true);
-  app.fitView();
+  resetWorkspace();
+  if (!initial) app.scheduleAutosave();
+  if (ex.id==='rc-filter') CL.panels.setTab('task');
   app.toast(T('<b>{name}</b> 已加载 — 可自由编辑', {name:esc(exName(ex))}), 'ok');
 }
 
@@ -597,18 +655,11 @@ function boot(){
   document.getElementById('btnZoomFit').addEventListener('click', app.fitView);
   document.getElementById('btnScope').addEventListener('click', ()=>CL.scope.toggle());
   document.getElementById('btnPng').addEventListener('click', ()=>app.wb.exportPNG());
-  document.getElementById('tglGrid').addEventListener('click', app.toggleGrid);
-  document.getElementById('tglNodeV').addEventListener('click', ()=>{
-    app.state.settings.showNodeV=!app.state.settings.showNodeV;
-    document.getElementById('tglNodeV').classList.toggle('on', app.state.settings.showNodeV);
-    app.wb.invalidate();
-  });
-  document.getElementById('tglCurAnim').addEventListener('click', ()=>{
-    app.state.settings.animCurrent=!app.state.settings.animCurrent;
-    document.getElementById('tglCurAnim').classList.toggle('on', app.state.settings.animCurrent);
-    app.wb.invalidate();
-  });
-  document.getElementById('btnLang').addEventListener('click', ()=>CL.I18N.toggleLang());
+  for (const [id,key] of Object.entries(DISPLAY_SETTINGS))
+    document.getElementById(id).addEventListener('click', ()=>toggleDisplaySetting(key));
+  document.getElementById('btnLang').addEventListener('click', ()=>{ flushAutosave(); CL.I18N.toggleLang(); });
+  window.addEventListener('pagehide', flushAutosave);
+  document.addEventListener('visibilitychange', ()=>{ if (document.hidden) flushAutosave(); });
   bindSaveUI();
 
   /* 面板 splitter */
@@ -636,9 +687,8 @@ function boot(){
   /* 载入: 自动存档或示例 1 */
   let saved=null;
   try { saved=localStorage.getItem(LS_KEY); } catch(e) { /* Storage can be unavailable in private/file sessions. */ }
-  let restored=false;
-  if (saved && !(restored=loadJSON(saved, true))) loadExample(0);
-  else if (!saved) loadExample(0);
+  const restored=!!saved&&loadJSON(saved, true);
+  if (!restored) loadExample(0, true);
   if (restored) app.toast(T('已恢复上次编辑的电路 — 可从示例下拉重新加载内置实验'));
   app.setMode('circuit');
   document.querySelectorAll('#mobileViews button').forEach(button=>{
