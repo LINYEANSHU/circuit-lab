@@ -41,6 +41,7 @@ function create(canvas, app){
     return {x:(sx-c.x)/W.view.zoom + W.view.x, y:(sy-c.y)/W.view.zoom + W.view.y};
   }
 
+  let surfaceDpr=1;
   function resize(){
     const r = canvas.parentElement.getBoundingClientRect();
     const dpr = window.devicePixelRatio||1;
@@ -48,6 +49,7 @@ function create(canvas, app){
       canvas.width=Math.round(r.width*dpr); canvas.height=Math.round(r.height*dpr);
     }
     W.w=r.width; W.h=r.height;
+    surfaceDpr=dpr;
   }
   window.addEventListener('resize', ()=>{ resize(); invalidate(); });
   if (window.ResizeObserver){
@@ -78,10 +80,12 @@ function create(canvas, app){
 
   /* ══════════ 渲染 ══════════ */
   function render(time){
-    const dpr=window.devicePixelRatio||1;
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    ctx.clearRect(0,0,W.w,W.h);
-    ctx.fillStyle='#080a0d'; ctx.fillRect(0,0,W.w,W.h);
+    // Use the DPR measured with the backing bitmap. Window metrics and
+    // resize notifications can arrive on different frames.
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillStyle='#080a0d';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.setTransform(surfaceDpr,0,0,surfaceDpr,0,0);
 
     const mode = app.state.mode;
     if (mode==='compare'){

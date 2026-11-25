@@ -504,8 +504,7 @@ BUILD.ss=(body)=>{
   const amp=body.querySelector('#ssAmp');
   amp.addEventListener('input', ()=>{
     const src=app.state.linSource;
-    body.querySelector('#ssAmpV').textContent=fmt(+amp.value,'V');
-    if (src){ src.params.ac=+amp.value; app.recompute(); }
+    if (src) app.paramChanged(src,'ac',Number(amp.value));
   });
   body.querySelector('#btnErrSweep').addEventListener('click', runAmpErrorSweep);
 };

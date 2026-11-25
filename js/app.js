@@ -454,19 +454,23 @@ function setFlag(kind, ref){
 
 /* ══════════ 保存 / 载入 ══════════ */
 app.scheduleAutosave=function(){
+  app._autosaveDirty=true;
   clearTimeout(app._asT);
   app._asT=setTimeout(flushAutosave, 600);
 };
 function flushAutosave(){
-  if (app._asT==null) return;
+  if (!app._autosaveDirty) return true;
   clearTimeout(app._asT);
   app._asT=null;
   try{
     localStorage.setItem(LS_KEY, serialize());
+    app._autosaveDirty=false;
     app._autosaveFailed=false;
+    return true;
   }catch(e){
     if (!app._autosaveFailed) app.toast(T('自动保存失败。请导出电路文件备份。'),'warn');
     app._autosaveFailed=true;
+    return false;
   }
 }
 function serialize(){
@@ -618,12 +622,15 @@ function bindSaveUI(){
 function loadExample(idx, initial=false){
   const ex=CL.examples.list[idx];
   if (!ex) return;
+  if (!initial&&!flushAutosave()){
+    setActiveExample(CL.examples.list.find(previous=>previous.id===app.state.exampleId));
+    return;
+  }
   setActiveExample(ex);
   const built=ex.build();
   app.state.circuit={elements:built.elements, wires:built.wires,
     probes:built.probes, ins:built.ins, outs:built.outs, rev:0};
   resetWorkspace();
-  if (!initial) app.scheduleAutosave();
   if (ex.id==='rc-filter') CL.panels.setTab('task');
   app.toast(T('<b>{name}</b> 已加载 — 可自由编辑', {name:esc(exName(ex))}), 'ok');
 }
