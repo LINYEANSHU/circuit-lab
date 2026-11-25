@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const context=vm.createContext({window:{CL:{I18N:{t:x=>x}}},console});
-for(const file of ['util.js','document.js','examples.js','netlist.js','solver.js','smallsig.js']) vm.runInContext(fs.readFileSync(path.join(__dirname,'../js',file),'utf8'),context);
+for(const file of ['util.js','analog.js','document.js','examples.js','netlist.js','solver.js','smallsig.js']) vm.runInContext(fs.readFileSync(path.join(__dirname,'../js',file),'utf8'),context);
 const CL=context.window.CL;
 test('all built-in experiments survive document validation',()=>{
   for(const example of CL.examples.list){

@@ -95,6 +95,29 @@ function linearize(circuit, net, dc, freq){
         break;
       }
       default: {
+        const analog=dc.elemRes.get(el.id)?.analog;
+        if (analog){
+          const pin=i=>analog.nodes[i]||0;
+          for (const branch of analog.dc){
+            for (const [c,d,gm] of branch.slopes){
+              if (gm===0) continue;
+              const a=pin(branch.a),b=pin(branch.b);
+              ssElems.push(c===branch.a&&d===branch.b
+                ?{kind:'R',a,b,g:gm,origId:el.id}
+                :{kind:'N',a,b,c:pin(c),d:pin(d),gm,origId:el.id});
+            }
+          }
+          for (const c of analog.caps) ssElems.push({
+            kind:'C',a:pin(c.a),b:pin(c.b),c:c.c,origId:el.id,
+          });
+          const opamp=el.type==='opampFinite';
+          mapping.push({elId:el.id,name:el.name,ruleKey:'analog.model',analog,
+            rule:opamp?CL.I18N.pick('单极点与输出电阻','Dominant pole and output resistance')
+              :CL.I18N.pick('偏置点受控源与寄生支路','Controlled source and parasitics at bias'),
+            val:opamp?`A₀,Q=${fmt(analog.gain)} · Rₒ=${fmt(analog.ro,'Ω')}`
+              :`gₘ=${fmt(analog.gm,'S')} · rₒ=${isFinite(analog.ro)?fmt(analog.ro,'Ω'):'∞'}`});
+          break;
+        }
         if (!isDiodeType(el.type)) break;
         const jr = dc.ok ? dc.junc.find(j=>j.elId===el.id) : null;
         const Rs = el.params.Rs||0;
@@ -127,7 +150,7 @@ function linearize(circuit, net, dc, freq){
       }
     }
   }
-  const nAll = dc.ok ? (dc.nNode + dc.intOf.size) : net.nodeCount-1+0;
+  const nAll = dc.ok ? dc.nNode + dc.nInt : net.nodeCount-1;
   return { ssElems, mapping, diodeInfo, nAll, f0 };
 }
 

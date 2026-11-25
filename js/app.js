@@ -5,7 +5,7 @@ const CL = window.CL;
 const { TYPES, fmt, esc, clone, uid, isDiodeType, isVSourceType } = CL.util;
 const T = CL.I18N.t, TN = CL.I18N.typeName, pick = CL.I18N.pick;
 const taskText = tk => pick(tk.text, tk.textEn);
-const exName = ex => pick(ex.name, ex.en && ex.en.name);
+const exName = ex => pick(ex.name, ex.en?.name||ex.nameEn||ex.name);
 
 const LS_KEY='circuitLab.autosave.v1';
 const LS_SAVES='circuitLab.saves.v1';
@@ -189,6 +189,10 @@ function buildSSDisplay(){
     else if (rule==='varactor.cj'){
       form='cj'; label=m.val;
     }
+    else if (rule==='analog.model'){
+      form='analog'; info=m.analog;
+      label=m.analog.gm===null?`fₚ ${fmt(m.analog.device.p.gbw/m.analog.device.p.a0,'Hz')}`:`gₘ ${fmt(m.analog.gm,'S')}`;
+    }
     const di=ss.diodeInfo.get(m.elId);
     if (di && (rule==='diode.rd'||rule==='diode.rs')){
       if (rule==='diode.rd' && di.cj>0){ form='block'; info.cj=true; }
@@ -230,7 +234,11 @@ app.setMode=function(mode){
 function updateLegend(){
   const st=app.state;
   const lg=document.getElementById('ssLegend');
-  if (st.mode==='circuit'||!st.ss){ return; }
+  if (st.mode==='circuit') return;
+  if (!st.ss){
+    lg.textContent=T('需要先成功求解 DC 工作点');
+    return;
+  }
   let html=`<div class="lg-t">${T('原电路 → 小信号等效 (f₀={f0})', {f0:fmt(st.settings.f0,'Hz',2)})}</div>`;
   for (const m of st.ss.mapping){
     html+=`<div class="lg-row"><b>${esc(m.name)}</b><span>${esc(m.rule)}</span><span class="val">${esc(m.val)}</span></div>`;
@@ -262,13 +270,35 @@ app.toast=function(msg, type='info'){
   box.appendChild(d);
   setTimeout(()=>{ d.style.opacity='0'; d.style.transition='opacity .3s'; setTimeout(()=>d.remove(),320); }, 3800);
 };
+app.exportSpice=function(config){
+  const st=app.state;
+  try{
+    const {text,warnings}=CL.spice.exportDeck(st.circuit,st.net,{
+      inNode:st.inNode,outNode:st.outNode,temperature:st.settings.T,...config,
+    });
+    download(text,'text/plain',`circuit-lab-${config.kind}.cir`);
+    app.toast(warnings.length
+      ?pick('已导出 SPICE 网表，文件注释中有模型或连线提示。','SPICE deck exported. See its comments for model or connectivity notes.')
+      :pick('已导出 SPICE 网表。','SPICE deck exported.'),'ok');
+  }catch(error){
+    app.toast(pick('无法导出 SPICE 网表。请检查工作点和扫频设置。','SPICE export failed. Check the operating point and sweep settings.'),'err');
+  }
+};
+function download(data,type,name){
+  const href=URL.createObjectURL(new Blob([data],{type}));
+  const anchor=document.createElement('a');
+  anchor.href=href;
+  anchor.download=name;
+  anchor.click();
+  setTimeout(()=>URL.revokeObjectURL(href),1000);
+}
 
 /* ══════════ 元件库 ══════════ */
 function buildLibrary(){
   const body=document.getElementById('libBody');
   const cats=[
     {key:'basic', title:T('Basic 基础元件'), types:['res','cap','ind','vdc','vac','idc','gnd']},
-    {key:'active', title:T('Active 有源器件'), types:['opamp','vccs']},
+    {key:'active', title:T('Active 有源器件'), types:['bjt','mosfet','jfet','opampFinite','opamp','vccs']},
     {key:'semi', title:T('Semiconductor 二极管'), types:['diode','ideal','zener','schottky','led','photo','varactor']},
   ];
   let html=`<div class="lib-item" data-wiretool="1"><canvas width="52" height="24"></canvas><div><span class="li-name">${T('导线 Wire')}</span><span class="li-en">${T('导线工具 / 拖动引脚')}</span></div></div>`;
@@ -478,7 +508,7 @@ function serialize(){
 }
 function setActiveExample(ex){
   app.state.exampleId=ex?.id;
-  app.state.exampleDesc=ex?pick(ex.desc,ex.en?.desc):null;
+  app.state.exampleDesc=ex?pick(ex.desc,ex.en?.desc||ex.descEn||ex.desc):null;
   const sel=document.getElementById('exampleSelect');
   sel.selectedIndex=ex? CL.examples.list.indexOf(ex) : -1;
 }
@@ -498,6 +528,7 @@ function loadJSON(json, silent){
     return false;
   }
   app.state.circuit=o.circuit;
+  delete app.state.settings.acSweep;
   Object.assign(app.state.settings, o.settings);
   setActiveExample(CL.examples.list.find(ex=>ex.id===o.exampleId));
   resetWorkspace();
@@ -596,12 +627,7 @@ function bindSaveUI(){
     }catch(e){ return []; }
   }
   document.getElementById('btnExport').addEventListener('click', ()=>{
-    const blob=new Blob([serialize()], {type:'application/json'});
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);
-    a.download='circuit-lab.json';
-    a.click();
-    URL.revokeObjectURL(a.href);
+    download(serialize(),'application/json','circuit-lab.json');
     app.toast(T('已导出电路文件'),'ok');
   });
   document.getElementById('btnImport').addEventListener('click', ()=>{
@@ -632,6 +658,7 @@ function loadExample(idx, initial=false){
     probes:built.probes, ins:built.ins, outs:built.outs, rev:0};
   resetWorkspace();
   if (ex.id==='rc-filter') CL.panels.setTab('task');
+  if (built.elements.some(el=>CL.analog.isType(el.type))) CL.panels.setTab('dc');
   app.toast(T('<b>{name}</b> 已加载 — 可自由编辑', {name:esc(exName(ex))}), 'ok');
 }
 

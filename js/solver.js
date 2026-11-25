@@ -121,6 +121,12 @@ function solveDC(circuit, net, T, opts={}){
   let nInt = 0;
   const intOf = new Map();   // elemId → 内部节点编号 (nNode + 1..)
   for (const d of diodes) if ((d.params.Rs||0) > 0){ nInt++; intOf.set(d.id, nInt); }
+  const analog=CL.analog.setup(elements,net,T,nNode+nInt);
+  if (analog.error) return {ok:false,error:analog.error,warnings};
+  const analogHistory=new Map();
+  nInt=analog.lastNode-nNode;
+  const source=opts.source || (el=>el.params.dc);
+  let analogLimited=false;
 
   const nBranch = vsrcs.length + inds.length + opamps.length;   // DC: 电感 = 0V 电压源; 运放 = 1 输出支路
   const N = nNode + nInt + nBranch;
@@ -160,12 +166,12 @@ function solveDC(circuit, net, T, opts={}){
   const vjEst = new Map();  for (const d of diodes) vjEst.set(d.id, 0);
 
   /* ── Newton 迭代 ── */
-  function nrLoop(maxit, warm){
+  function nrLoop(maxit, warm, scale=1){
     const x = warm ? Float64Array.from(warm) : new Float64Array(N);
     const vjPrev = new Map(); for (const d of diodes) vjPrev.set(d.id, vjEst.get(d.id));
     let it=0;
     for (it=1; it<=maxit; it++){
-      const xNew = buildAndSolveScaled(1);   // 返回复用缓冲 — 用完即拷回 x
+      const xNew = buildAndSolveScaled(scale,x);   // 返回复用缓冲 — 用完即拷回 x
       if (!xNew) return {x:null, err:'singular'};
       /* 结电压限幅更新 */
       let dvMax=0, djMax=0;
@@ -182,10 +188,15 @@ function solveDC(circuit, net, T, opts={}){
         djMax = Math.max(djMax, Math.abs(vjLim - vjPrev.get(d.id)));
         vjPrev.set(d.id, vjLim);
       }
-      for (let i=0;i<N;i++) dvMax = Math.max(dvMax, Math.abs(xNew[i]-x[i]));
+      let analogTol=true;
+      for (let i=0;i<N;i++){
+        const change=Math.abs(xNew[i]-x[i]);
+        dvMax=Math.max(dvMax,change);
+        analogTol &&= change<1e-9+1e-8*Math.abs(xNew[i]);
+      }
       x.set(xNew);
-      const tolOk = dvMax < 1e-6 + 1e-4*maxAbs(x);
-      if (tolOk && djMax < 1e-7) return {x, it};
+      const tolOk=analog.devices.length?analogTol:dvMax < 1e-6 + 1e-4*maxAbs(x);
+      if (tolOk && djMax < 1e-7 && !analogLimited) return {x, it};
     }
     return {x, err:'no-converge', it};
   }
@@ -201,33 +212,17 @@ function solveDC(circuit, net, T, opts={}){
     return { ok:false, error:translate('矩阵奇异：可能存在悬空节点、电压源并联冲突或未接地回路'), warnings };
   }
   if (r.err==='no-converge'){
-    /* 源步进法 (source stepping) 重试: 从 0 缓慢升到全值 */
-    let warm = r.x, ok=false;
-    for (let s=1;s<=10 && !ok;s++){
-      const scale = s/10;
-      const xx = Float64Array.from(warm);
-      let conv=false;
-      for (let it=0; it<80; it++){
-        const xNew = buildAndSolveScaled(scale);
-        if (!xNew){ break; }
-        for (const d of diodes){
-          const Rs=d.params.Rs||0;
-          const aP=net.pn(d,0), kP=net.pn(d,1);
-          let vj;
-          if (Rs>0){ const xi=nNode+intOf.get(d.id)-1; vj=xNew[xi]-(kP>0?xNew[mi(kP)]:0); }
-          else vj=(aP>0?xNew[mi(aP)]:0)-(kP>0?xNew[mi(kP)]:0);
-          const m=models.get(d.id);
-          vjEst.set(d.id, pnjlim(vj, vjEst.get(d.id), m.vtn, m.vcrit));
-        }
-        let dvM=0; for (let i=0;i<N;i++) dvM=Math.max(dvM,Math.abs(xNew[i]-xx[i]));
-        xx.set(xNew);
-        if (dvM < 1e-6+1e-4*maxAbs(xx)){ conv=true; break; }
-      }
-      warm = xx;
-      if (conv && scale===1) { ok=true; r={x:xx, it:999, stepped:true}; }
+    /* Restart the nonlinear estimates at zero before ramping the sources. */
+    analogHistory.clear();
+    for (const d of diodes) vjEst.set(d.id,0);
+    let warm,iterations=0;
+    for (let s=0;s<=20;s++){
+      const trial=nrLoop(100,warm,s/20);
+      iterations+=trial.it||0;
+      warm=trial.x||warm;
+      if (s===20 && !trial.err) r={x:trial.x,it:iterations};
     }
-    if (!ok) warnings.push(translate('DC 分析未完全收敛：请检查电路（如电压源短路、悬空节点），结果可能有偏差。'));
-    r = {x: warm, it: r.it||0};
+    if (r.err) return {ok:false,error:translate('DC 工作点未收敛。检查直流偏置、悬空节点与电源连接后重试。'),warnings};
   }
 
   /* ── 结果整理 ── */
@@ -262,14 +257,15 @@ function solveDC(circuit, net, T, opts={}){
     const v=(a>0?nv[a]:0)-(b>0?nv[b]:0);
     const bi = bIdx(el);
     const i = bi>=0 ? x[bi] : 0;        // + → − 流过支路
-    const Edc = (el.type==='vdc'||el.type==='vac')? el.params.dc : 0;
+    const Edc = isVSourceType(el.type)? source(el) : 0;
     const pDel = Edc * (-i);
     mark(el,{v,i,p:-pDel, pDel});
   }
   for (const el of isrcs){
     const a=net.pn(el,0), b=net.pn(el,1);
     const v=(a>0?nv[a]:0)-(b>0?nv[b]:0);
-    mark(el,{v,i:el.params.dc,p:-el.params.dc*v, pDel: el.params.dc*v});
+    const i=source(el);
+    mark(el,{v,i,p:-i*v,pDel:i*v});
   }
   for (const el of caps){
     const a=net.pn(el,0), b=net.pn(el,1);
@@ -295,14 +291,15 @@ function solveDC(circuit, net, T, opts={}){
     const v=(c>0?nv[c]:0)-(d>0?nv[d]:0);
     mark(el,{v,i,p:Math.abs(v*i),state:{tag:translate('受控电流源'),cls:'info'}});
   }
+  for (const device of analog.devices) mark(device.el,CL.analog.results(device,x));
 
-  return { ok:true, nv, elemRes, junc, iters:r.it, warnings,
+  return { ok:true, nv, elemRes, junc, solution:x, iters:r.it, warnings,
            nNode, nInt, intOf, N, models,
            totalDiss: [...elemRes.values()].reduce((s,o)=>s+(o.p>0?o.p:0),0) };
 
   /* 缩放源版本 (牛顿迭代与 source stepping 共用; scale=1 即正常求解)
      返回复用缓冲 xBuf — 调用方在下次调用前须拷贝走 (nrLoop 用 x.set 拷贝) */
-  function buildAndSolveScaled(scale){
+  function buildAndSolveScaled(scale,x){
     for (let i=0;i<N;i++) G[i].fill(0);
     rhs.fill(0);
     for (let i=0;i<nNode+nInt;i++) stG(i,-1,GMIN_N);
@@ -314,13 +311,13 @@ function solveDC(circuit, net, T, opts={}){
     for (const el of vsrcs){
       const a=mi(net.pn(el,0)), b=mi(net.pn(el,1));
       if (a<0&&b<0) continue;
-      const E = (el.type==='vdc'||el.type==='vac')? el.params.dc : 0;
+      const E = isVSourceType(el.type)? source(el) : 0;
       stampV(a,b,bIdx(el), E*scale);
     }
     for (const el of isrcs){
       const a=mi(net.pn(el,0)), b=mi(net.pn(el,1));
       if (a<0&&b<0) continue;
-      stI(a,b, el.params.dc*scale);
+      stI(a,b,source(el)*scale);
     }
     for (const el of inds){
       const a=mi(net.pn(el,0)), b=mi(net.pn(el,1));
@@ -356,6 +353,7 @@ function solveDC(circuit, net, T, opts={}){
       if (c>=0){ if (a>=0) G[c][a]-=gm; if (b>=0) G[c][b]+=gm; }
       if (d>=0){ if (a>=0) G[d][a]+=gm; if (b>=0) G[d][b]-=gm; }
     }
+    analogLimited=CL.analog.stamp(analog.devices,x,G,stG,stI,analogHistory);
     /* 拷贝进复用缓冲再求解 (luReal 会行交换, 故不能直接用 G) */
     for (let i=0;i<N;i++) Ascratch[i].set(G[i]);
     rhsScratch.set(rhs);
@@ -406,9 +404,14 @@ function solveAC(nAll, ssElems, freq){
       if (a>=0) Ar[k][a]+=1;
       if (b>=0) Ar[k][b]-=1;
     }
-    else if (e.kind==='G'){
+    else if (e.kind==='G'||e.kind==='N'){
       /* VCCS: Iout = gm·(Va−Vb) 流出 OUT+ (c), 流入 OUT− (d) */
       const c=e.c>0?e.c-1:-1, d=e.d>0?e.d-1:-1, gm=e.gm||0;
+      if (e.kind==='N'){
+        if (a>=0){ if(c>=0) Ar[a][c]+=gm; if(d>=0) Ar[a][d]-=gm; }
+        if (b>=0){ if(c>=0) Ar[b][c]-=gm; if(d>=0) Ar[b][d]+=gm; }
+        continue;
+      }
       if (c>=0){ if (a>=0) Ar[c][a]-=gm; if (b>=0) Ar[c][b]+=gm; }
       if (d>=0){ if (a>=0) Ar[d][a]+=gm; if (b>=0) Ar[d][b]-=gm; }
     }
@@ -420,7 +423,8 @@ function solveAC(nAll, ssElems, freq){
 
 /* 单频传递函数 H(jω) = Vout/Vin */
 function solveTransfer(ss, inNode, outNode, frequency){
-  if(!ss||!Number.isInteger(inNode)||inNode<=0||!Number.isInteger(outNode)||outNode<0) return null;
+  if(!ss||!Number.isInteger(inNode)||inNode<=0||inNode>ss.nAll||!Number.isInteger(outNode)||outNode<0||outNode>ss.nAll
+    ||!Number.isFinite(frequency)||frequency<=0) return null;
   const x=solveAC(ss.nAll, ss.ssElems, frequency);
   if(!x) return null;
   const vin={re:x.xr[inNode-1],im:x.xi[inNode-1]};
@@ -431,30 +435,21 @@ function solveTransfer(ss, inNode, outNode, frequency){
   const im=(vout.im*vin.re-vout.re*vin.im)/den;
   const mag=Math.hypot(re,im);
   if(!Number.isFinite(mag)) return null;
-  return {mag,dB:mag>1e-14?20*Math.log10(mag):-280,ph:CL.util.deg(Math.atan2(im,re)),vout};
+  return {mag,dB:mag>1e-14?20*Math.log10(mag):-280,ph:CL.util.deg(Math.atan2(im,re)),vout,re,im};
 }
 
 /* 频率扫描 → H(jω) = Vout/Vin */
 function acSweep(nAll, ssElems, inNode, outNode, fmin, fmax, pts){
   const f=[], dB=[], ph=[],Href=[],Him=[];
-  const fm = Math.max(fmin,1e-3), fM = Math.max(fmax, fm*10);
+  if (Number.isFinite(fmin)&&Number.isFinite(fmax)&&fmin>0&&fmax>fmin&&Number.isInteger(pts)&&pts>=2&&pts<=1601)
   for (let i=0;i<pts;i++){
-    const fr = fm*Math.pow(fM/fm, i/(pts-1));
-    const x = solveAC(nAll, ssElems, fr);
-    if (!x){ continue; }
-    const vin = inNode>0 ? {re:x.xr[inNode-1], im:x.xi[inNode-1]} : {re:0,im:0};
-    const vout= outNode>0 ? {re:x.xr[outNode-1], im:x.xi[outNode-1]} : {re:0,im:0};
-    const den = vin.re*vin.re+vin.im*vin.im;
-    let Hr=0, Hi=0;
-    if (den>1e-30){
-      Hr=(vout.re*vin.re+vout.im*vin.im)/den;
-      Hi=(vout.im*vin.re-vout.re*vin.im)/den;
-    }
+    const fr=i===pts-1?fmax:fmin*Math.pow(fmax/fmin,i/(pts-1));
+    const h=solveTransfer({nAll,ssElems},inNode,outNode,fr);
+    if (!h) continue;
     f.push(fr);
-    const mag=Math.hypot(Hr,Hi);
-    dB.push(mag>1e-14 ? 20*Math.log10(mag) : -280);
-    ph.push(Math.atan2(Hi,Hr));
-    Href.push(Hr); Him.push(Hi);
+    dB.push(h.dB);
+    ph.push(Math.atan2(h.im,h.re));
+    Href.push(h.re); Him.push(h.im);
   }
   /* 相位解卷绕 */
   for (let i=1;i<ph.length;i++){
@@ -488,6 +483,11 @@ function runTransient(circuit, net, dc0, T, cfg){
   }
   let nInt=0; const intOf=new Map();
   for (const d of diodes) if ((d.params.Rs||0)>0){ nInt++; intOf.set(d.id,nInt); }
+  const analog=CL.analog.setup(elements,net,T,nNode+nInt);
+  if (analog.error) return {ok:false,t:[],traces:new Map(),warnings,fail:analog.error};
+  nInt=analog.lastNode-nNode;
+  const analogHistory=new Map();
+  const deviceById=new Map(analog.devices.map(d=>[d.el.id,d]));
 
   const N = nNode + nInt + vsrcs.length + opamps.length;
   const mi = i => i>0? i-1 : -1;
@@ -516,68 +516,30 @@ function runTransient(circuit, net, dc0, T, cfg){
 
   const srcV = (el,t)=> (el.params.dc||0) + (el.params.ac||0)*Math.sin(2*Math.PI*(el.params.freq||1000)*t + (el.params.phase||0)*Math.PI/180);
 
-  /* 初始: t=0 的瞬时源值做 DC (电容开路/电感短路) */
-  let x;
-  {
-    const nB = vsrcs.length + inds.length + opamps.length;
-    const N0 = nNode + nInt + nB;
-    const G0=[], r0=new Float64Array(N0);
-    for (let i=0;i<N0;i++) G0.push(new Float64Array(N0));
-    const sg=(a,b,g)=>{ if(a>=0)G0[a][a]+=g; if(b>=0)G0[b][b]+=g; if(a>=0&&b>=0){G0[a][b]-=g;G0[b][a]-=g;} };
-    const si=(a,b,i)=>{ if(a>=0)r0[a]-=i; if(b>=0)r0[b]+=i; };
-    const sv=(a,b,k,E)=>{ if(a>=0){G0[a][k]+=1;G0[k][a]+=1;} if(b>=0){G0[b][k]-=1;G0[k][b]-=1;} r0[k]+=E; };
-    for (let i=0;i<nNode+nInt;i++) sg(i,-1,GMIN_N);
-    for (const el of res){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; sg(a,b,1/Math.max(el.params.R,1e-12)); }
-    for (const el of vsrcs){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; sv(a,b,nNode+nInt+vsrcs.indexOf(el), srcV(el,0)); }
-    for (const el of isrcs){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; si(a,b, srcV(el,0)); }
-    for (const el of inds){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; sv(a,b,nNode+nInt+vsrcs.length+inds.indexOf(el),0); }
-    for (const d of diodes){
-      const Rs=d.params.Rs||0, aP=net.pn(d,0), kP=net.pn(d,1);
-      if (aP==null&&kP==null) continue;
-      const A=Rs>0? nNode+intOf.get(d.id)-1 : mi(aP), K=mi(kP);
-      const m=models.get(d.id), vj=vjEst.get(d.id);
-      const gd=m.dv(vj), g=gd+GMIN_J, Ieq=m.iv(vj)-gd*vj;
-      sg(A,K,g); si(A,K,Ieq);
-      if (Rs>0) sg(mi(aP),A,1/Rs);
-    }
-    for (const el of opamps){
-      const a=mi(net.pn(el,0)), b=mi(net.pn(el,1)), c=mi(net.pn(el,2));
-      const k=nNode+nInt+vsrcs.length+inds.length+opamps.indexOf(el);
-      if (c>=0) G0[c][k]+=1;
-      if (a>=0) G0[k][a]+=1;
-      if (b>=0) G0[k][b]-=1;
-    }
-    for (const el of gsrcs){
-      const a=mi(net.pn(el,0)), b=mi(net.pn(el,1)), c=mi(net.pn(el,2)), d=mi(net.pn(el,3));
-      const gm=el.params.g||0;
-      if (c>=0){ if (a>=0) G0[c][a]-=gm; if (b>=0) G0[c][b]+=gm; }
-      if (d>=0){ if (a>=0) G0[d][a]+=gm; if (b>=0) G0[d][b]-=gm; }
-    }
-    const xr = luReal(G0.map(r=>Float64Array.from(r)), Float64Array.from(r0), N0);
-    x = new Float64Array(N);
-    if (xr) {
-      const nPrefix = nNode + nInt + vsrcs.length;
-      for (let i = 0; i < nPrefix; i++) x[i] = xr[i];
-      for (let i = 0; i < opamps.length; i++) x[nPrefix + i] = xr[nPrefix + inds.length + i];
-      const nv0 = i => i > 0 ? xr[i - 1] : 0;
-      for (const el of caps) {
-        const st = capSt.get(el.id);
-        st.v = nv0(net.pn(el, 0)) - nv0(net.pn(el, 1));
-        st.q = st.v * el.params.C;
-      }
-      for (const d of diodes) {
-        if (!models.get(d.id).hasCj) continue;
-        const st = capSt.get(d.id);
-        const Rs = d.params.Rs || 0;
-        const vD = nv0(net.pn(d, 0)) - nv0(net.pn(d, 1));
-        const vj = Rs > 0 ? solveJunctionV(models.get(d.id), Rs, vD) : vD;
-        st.v = vj; st.q = models.get(d.id).q(vj);
-      }
-      for (let i = 0; i < inds.length; i++) {
-        indSt.set(inds[i].id, xr[nPrefix + i]);
-      }
-    }
+  /* Bias at t=0 with the same nonlinear solver used by operating point. */
+  const sourceChanges=[...vsrcs,...isrcs].some(el=>el.params.ac>0 && Math.abs(Math.sin((el.params.phase||0)*Math.PI/180))>1e-14);
+  const initial = !sourceChanges && dc0?.ok ? dc0
+    : solveDC(circuit,net,T,{source:el=>srcV(el,0)});
+  if (!initial.ok) return {ok:false,t:[],traces:new Map(),dt,warnings:initial.warnings,fail:initial.error};
+  const x=new Float64Array(N);
+  const nPrefix = nNode+nInt+vsrcs.length;
+  x.set(initial.solution.subarray(0,nPrefix));
+  x.set(initial.solution.subarray(nPrefix+inds.length),nPrefix);
+  const initialV=node=>node>0?x[node-1]:0;
+  for (const el of caps){
+    const st=capSt.get(el.id);
+    st.v=initialV(net.pn(el,0))-initialV(net.pn(el,1));
+    st.q=st.v*el.params.C;
   }
+  for (const d of diodes){
+    const junction=initial.elemRes.get(d.id)?.vj||0;
+    vjEst.set(d.id,junction);
+    const st=capSt.get(d.id);
+    if (st){ st.v=junction; st.q=models.get(d.id).q(junction); }
+  }
+  for (const [i,el] of inds.entries()) indSt.set(el.id,initial.solution[nPrefix+i]);
+  const previous=Float64Array.from(x);
+  for (const d of analog.devices) analogHistory.set(d.el.id,CL.analog.bias(d,x).v);
 
   /* 输出轨迹 */
   const nPts = Math.min(cfg.steps, 4000);
@@ -597,7 +559,9 @@ function runTransient(circuit, net, dc0, T, cfg){
       else if (tr.type==='elem'){
         const el = elById.get(tr.ref);
         if (el){
-          if (tr.sub==='v'){
+          const device=deviceById.get(el.id);
+          if (device&&(tr.sub==='v'||tr.sub==='i')) val=CL.analog.results(device,xx,stepIdx?previous:null,dt)[tr.sub];
+          else if (tr.sub==='v'){
             if (el.type==='opamp') val = nv(net.pn(el,2));                    // 运放: 输出电压
             else if (el.type==='vccs') val = nv(net.pn(el,2)) - nv(net.pn(el,3)); // VCCS: OUT+ − OUT−
             else val = nv(net.pn(el,0)) - nv(net.pn(el,1));
@@ -680,6 +644,7 @@ function runTransient(circuit, net, dc0, T, cfg){
         if (c>=0){ if (a>=0) G[c][a]-=gm; if (b>=0) G[c][b]+=gm; }
         if (d>=0){ if (a>=0) G[d][a]+=gm; if (b>=0) G[d][b]-=gm; }
       }
+      const analogLimited=CL.analog.stamp(analog.devices,x,G,stG,stI,analogHistory,previous,dt);
       /* 拷贝进复用缓冲再求解 (luReal 行交换不能直接作用于 G) */
       for (let i=0;i<N;i++) Ascratch[i].set(G[i]);
       rhsScratch.set(rhs);
@@ -694,9 +659,14 @@ function runTransient(circuit, net, dc0, T, cfg){
         const m=models.get(d.id);
         vjEst.set(d.id, pnjlim(vj, vjEst.get(d.id), m.vtn, m.vcrit));
       }
-      for (let i=0;i<N;i++) dvM=Math.max(dvM,Math.abs(xNew[i]-x[i]));
+      let analogTol=true;
+      for (let i=0;i<N;i++){
+        const change=Math.abs(xNew[i]-x[i]);
+        dvM=Math.max(dvM,change);
+        analogTol &&= change<1e-9+1e-8*Math.abs(xNew[i]);
+      }
       x.set(xNew);
-      if (dvM < 1e-6+1e-4*Math.max(1e-3,absMax(x))){ conv=true; break; }
+      if (!analogLimited && (analog.devices.length?analogTol:dvM < 1e-6+1e-4*absMax(x))){ conv=true; break; }
     }
     if (fail) break;
     if (!conv){ warnings.push(translate('t={t} 处瞬态未收敛，波形截断于此。可尝试减小步长。', {t:fmtT(t)})); break; }
@@ -720,6 +690,7 @@ function runTransient(circuit, net, dc0, T, cfg){
       indSt.set(el.id, indSt.get(el.id) + dt/Math.max(el.params.L,1e-15) * vInd);
     }
     record(t, x, step);
+    previous.set(x);
   }
 
   return { ok:!fail, t:ts, traces:traceData, dt, warnings, fail };

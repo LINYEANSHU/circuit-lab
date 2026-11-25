@@ -148,7 +148,7 @@ const EN = {
 
   /* solver.js */
   '矩阵奇异：可能存在悬空节点、电压源并联冲突或未接地回路': 'Singular matrix: check for floating nodes, conflicting parallel voltage sources, or a missing path to ground',
-  'DC 分析未完全收敛：请检查电路（如电压源短路、悬空节点），结果可能有偏差。': 'DC analysis did not fully converge: check the circuit (e.g. shorted voltage source, floating nodes) — results may be off.',
+  'DC 工作点未收敛。检查直流偏置、悬空节点与电源连接后重试。': 'The DC operating point did not converge. Check bias, floating nodes and supply connections, then retry.',
   '直流开路': 'DC open',
   '直流短路': 'DC short',
   '理想运放 · 线性区': 'Ideal op-amp · linear',

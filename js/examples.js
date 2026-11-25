@@ -21,6 +21,45 @@ function builder(){
     probes, ins, outs };
 }
 
+function transistorAmplifier(type,bias,resistance,amplitude){
+  const b=builder();
+  const input=b.el('vdc',130,240,3,{dc:bias,ac:amplitude});
+  const transistor=b.el(type,340,210);
+  const load=b.el('res',420,180,1,{R:resistance});
+  const supply=b.el('vdc',535,240,3,{dc:10});
+  b.el('gnd',220,329);
+  b.w([130,210],[310,210]);
+  b.w([360,180],[390,180],[390,210],[420,210]);
+  b.w([420,150],[535,150],[535,210]);
+  b.w([130,270],[130,315],[535,315],[535,270]);
+  b.w([360,240],[360,315]);
+  b.ins.push(b.pin(input,0));
+  b.outs.push(b.pin(transistor,1));
+  b.probes.push(...b.ins,...b.outs);
+  return b;
+}
+
+function finiteFeedbackAmplifier(){
+  const b=builder();
+  const input=b.el('vdc',130,230,3,{dc:0.1,ac:0.01});
+  const opamp=b.el('opampFinite',350,210);
+  b.el('res',260,285,0,{R:1000});
+  b.el('res',400,285,0,{R:9000});
+  b.el('res',525,270,1,{R:10000});
+  b.el('gnd',180,339);
+  b.w([130,200],[320,200]);
+  b.w([320,220],[320,285]);
+  b.w([290,285],[370,285]);
+  b.w([380,210],[525,210],[525,240]);
+  b.w([430,285],[470,285],[470,210]);
+  b.w([130,260],[130,325],[525,325],[525,300]);
+  b.w([230,285],[230,325]);
+  b.ins.push(b.pin(input,0));
+  b.outs.push(b.pin(opamp,2));
+  b.probes.push(...b.ins,...b.outs);
+  return b;
+}
+
 const EXAMPLES = [
 /* ───────────────────────── 1. 基本二极管电路 ───────────────────────── */
 {
@@ -593,6 +632,30 @@ const EXAMPLES = [
     {id:'response',text:'同时满足三项指标：|H(40 Hz)| ≥ 0.98、|H(400 Hz)| 在 0.68–0.74 之间、|H(4 kHz)| ≤ 0.12。',
      hint:'400 Hz 处约为 −3 dB。先用 f_c = 1/(2πR₁C₁) 估算起始值，再用扫频核对。'},
   ],
+},
+{
+  id:'bjt-amplifier',name:'17 · BJT 共射极放大器',nameEn:'17 · BJT Common-Emitter Amplifier',
+  desc:'观察 NPN 的集电极电流、gₘ 与 rₒ，再扫频查看反相增益。小幅改变基极偏置，比较增益和输出摆幅。',
+  descEn:'Read the NPN collector current, gₘ and rₒ at bias. Sweep the inverting gain and see how base bias changes gain and output headroom.',
+  build:()=>transistorAmplifier('bjt',0.665,3300,0.001),
+},
+{
+  id:'mos-amplifier',name:'18 · MOSFET 共源极放大器',nameEn:'18 · MOSFET Common-Source Amplifier',
+  desc:'比较饱和区和电阻区的小信号参数。提高栅极偏置，在工作点观察漏极电压和跨导。',
+  descEn:'Compare small-signal parameters in saturation and in the ohmic region. Raise the gate bias and watch drain voltage and transconductance.',
+  build:()=>transistorAmplifier('mosfet',2,3300,0.01),
+},
+{
+  id:'jfet-amplifier',name:'19 · JFET 共源极放大器',nameEn:'19 · JFET Common-Source Amplifier',
+  desc:'从 −1 V 栅源偏置出发，逐渐降低栅极偏置，观察漏极电流和增益趋近于零。',
+  descEn:'Start at −1 V gate bias, then make it more negative to observe the drain current and gain approach zero.',
+  build:()=>transistorAmplifier('jfet',-1,4700,0.01),
+},
+{
+  id:'opamp-bandwidth',name:'20 · 非理想运放增益带宽',nameEn:'20 · Nonideal Op-Amp Bandwidth',
+  desc:'阻值比设定约 10 倍闭环增益。扫频观察约 100 kHz 的带宽，修改增益带宽积或调整反馈电阻进行对照。',
+  descEn:'The feedback ratio sets a gain near 10. Sweep the response to see the roughly 100 kHz bandwidth, then vary the GBW or feedback resistor.',
+  build:finiteFeedbackAmplifier,
 },
 ];
 

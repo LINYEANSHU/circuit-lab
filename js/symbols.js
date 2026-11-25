@@ -109,6 +109,88 @@ function drawOpamp(ctx, sel){
   ctx.font='700 11px Consolas,monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.fillText('+',-11,-7); ctx.fillText('−',-11,7);
 }
+function drawTransistor(ctx,el,sel){
+  ctx.strokeStyle=sel?C_SEL:C_ELEM;
+  ctx.lineWidth=2;
+  ctx2(ctx);
+  ctx.beginPath();
+  ctx.arc(0,0,20,0,Math.PI*2);
+  ctx.stroke();
+  const bjt=el.type==='bjt', mos=el.type==='mosfet';
+  const bar=bjt?-5:5, gate=mos?-5:bar;
+  lead(ctx,-30,gate);
+  ctx.beginPath();
+  ctx.moveTo(20,-30); ctx.lineTo(20,-20); ctx.lineTo(bar,-8);
+  ctx.moveTo(20,30); ctx.lineTo(20,20); ctx.lineTo(bar,8);
+  ctx.moveTo(bar,-12); ctx.lineTo(bar,12);
+  if (mos){ ctx.moveTo(gate,-10); ctx.lineTo(gate,10); }
+  ctx.stroke();
+  const p=el.params.polarity<0;
+  if (bjt) p?arrowSeg(ctx,17,18,7,10):arrowSeg(ctx,7,10,17,18);
+  else if (mos) p?arrowSeg(ctx,8,4,-1,4):arrowSeg(ctx,-1,4,8,4);
+  else p?arrowSeg(ctx,gate,0,gate-9,0):arrowSeg(ctx,gate-9,0,gate,0);
+}
+
+function drawAnalogEquivalent(ctx,el,sel,r){
+  ctx.strokeStyle=sel?C_SEL:C_HOT;
+  ctx.fillStyle=C_FILL;
+  ctx.lineWidth=1.6;
+  ctx2(ctx);
+  ctx.beginPath();
+  if (el.type==='opampFinite'){
+    ctx.moveTo(-30,-10); ctx.lineTo(-15,-10);
+    ctx.moveTo(-30,10); ctx.lineTo(-15,10);
+    ctx.moveTo(-24,-10); ctx.lineTo(-24,-6); ctx.lineTo(-27,-4); ctx.lineTo(-21,-2);
+    ctx.lineTo(-27,0); ctx.lineTo(-21,2); ctx.lineTo(-27,4); ctx.lineTo(-24,6); ctx.lineTo(-24,10);
+    ctx.moveTo(8,0); ctx.lineTo(12,0); ctx.lineTo(14,-4); ctx.lineTo(17,4); ctx.lineTo(20,-4);
+    ctx.lineTo(23,4); ctx.lineTo(25,0); ctx.lineTo(30,0);
+    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-15,0); ctx.lineTo(-3,-14); ctx.lineTo(9,0); ctx.lineTo(-3,14); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle=sel?C_SEL:C_HOT;
+    ctx.font='700 8px Consolas,monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('A(s)',-3,0);
+    return;
+  }
+  const gds=1/r.ro, driven=r.gm!==0;
+  ctx.moveTo(-30,0); ctx.lineTo(-15,0);
+  ctx.moveTo(20,-30); ctx.lineTo(20,-19); ctx.lineTo(-11,-19);
+  ctx.moveTo(20,30); ctx.lineTo(20,19); ctx.lineTo(-11,19);
+  if (gds>0){
+    ctx.moveTo(20,-19); ctx.lineTo(20,-12); ctx.lineTo(16,-9); ctx.lineTo(24,-5);
+    ctx.lineTo(16,-1); ctx.lineTo(24,3); ctx.lineTo(16,7);
+    ctx.lineTo(20,11); ctx.lineTo(20,19);
+  }
+  if (driven){
+    ctx.moveTo(2,-19); ctx.lineTo(2,-10);
+    ctx.moveTo(2,10); ctx.lineTo(2,19);
+  }
+  const upperCap=r.caps.some(cap=>cap.a===0&&cap.b===1);
+  const lowerCap=r.caps.some(cap=>cap.a===0&&cap.b===2);
+  if (upperCap||lowerCap||el.type==='bjt'){
+    ctx.moveTo(-15,0); ctx.lineTo(-11,0);
+  }
+  if (upperCap){
+    ctx.moveTo(-11,0); ctx.lineTo(-11,-8); ctx.moveTo(-17,-8); ctx.lineTo(-5,-8);
+    ctx.moveTo(-17,-12); ctx.lineTo(-5,-12); ctx.moveTo(-11,-12); ctx.lineTo(-11,-19);
+  }
+  if (lowerCap){
+    ctx.moveTo(-11,0); ctx.lineTo(-11,7);
+    ctx.moveTo(-17,7); ctx.lineTo(-5,7); ctx.moveTo(-17,11); ctx.lineTo(-5,11);
+    ctx.moveTo(-11,11); ctx.lineTo(-11,19);
+  }
+  if (el.type==='bjt'&&Number.isFinite(r.rpi)){
+    ctx.moveTo(-24,0); ctx.lineTo(-24,5); ctx.lineTo(-27,7); ctx.lineTo(-21,9);
+    ctx.lineTo(-27,11); ctx.lineTo(-21,13); ctx.lineTo(-24,15);
+    ctx.lineTo(-24,19); ctx.lineTo(-11,19);
+  }
+  ctx.stroke();
+  if (driven){
+    ctx.beginPath(); ctx.moveTo(2,-10); ctx.lineTo(9,0); ctx.lineTo(2,10); ctx.lineTo(-5,0); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    r.gm<0?arrowSeg(ctx,2,5,2,-5):arrowSeg(ctx,2,-5,2,5);
+  }
+}
 /* 压控电流源 VCCS: 菱形, 引脚 IN+(−30,−12) IN−(−30,12) OUT+(30,−12) OUT−(30,12)
    约定: Iout = gm·(V_IN+ − V_IN−), 电流从 OUT+ 流出进入外部电路 */
 function drawVCCS(ctx, sel){
@@ -237,7 +319,8 @@ function drawSymbol(ctx, el, opts){
     case 'sw': drawSwitch(ctx,sel, el.params.closed); break;
     case 'voltmeter': drawMeter(ctx,sel,'V'); break;
     case 'ammeter': drawMeter(ctx,sel,'A'); break;
-    case 'opamp': drawOpamp(ctx,sel); break;
+    case 'opamp': case 'opampFinite': drawOpamp(ctx,sel); break;
+    case 'bjt': case 'mosfet': case 'jfet': drawTransistor(ctx,el,sel); break;
     case 'vccs': drawVCCS(ctx,sel); break;
     case 'diode': diodeBody(ctx,sel); break;
     case 'ideal': diodeBody(ctx,sel,{hollow:true}); break;
@@ -284,6 +367,7 @@ function drawSSForm(ctx, el, form, opts){
     case 'src': drawVSource(ctx,sel, el.type!=='idc'); break;
     case 'same': drawSymbol(ctx,el,opts); break;
     case 'cj': drawCapacitor(ctx,sel); break;
+    case 'analog': drawAnalogEquivalent(ctx,el,sel,form.info); break;
   }
 }
 
@@ -295,26 +379,12 @@ function drawThumb(cv, type){
   const ctx=cv.getContext('2d');
   ctx.scale(dpr,dpr);
   ctx.clearRect(0,0,w,h);
-  const s = Math.min(w/76, h/40);
+  const s = Math.min(w/76, h/(TYPES[type].bh>=60?66:40));
   ctx.translate(w/2,h/2); ctx.scale(s,s);
-  const fake={id:'t',type,name:'',x:0,y:0,rot:0,params:{}};
+  const fake={id:'t',type,name:'',x:0,y:0,rot:0,params:CL.util.defaultParams(type)};
   ctx.strokeStyle=C_WIRE; ctx.fillStyle=C_WIRE;
-  const sel=false;
-  switch(type){
-    case 'res': drawResistor(ctx,sel); break;
-    case 'cap': drawCapacitor(ctx,sel); break;
-    case 'ind': drawInductor(ctx,sel); break;
-    case 'vdc': drawVSource(ctx,sel,false); break;
-    case 'vac': drawVSource(ctx,sel,true); break;
-    case 'idc': drawISource(ctx,sel); break;
-    case 'gnd': ctx.translate(0,4); drawGnd(ctx,sel); break;
-    case 'sw': drawSwitch(ctx,sel,false); break;
-    case 'voltmeter': drawMeter(ctx,sel,'V'); break;
-    case 'ammeter': drawMeter(ctx,sel,'A'); break;
-    case 'opamp': drawOpamp(ctx,sel); break;
-    case 'vccs': drawVCCS(ctx,sel); break;
-    default: diodeBody(ctx,sel,{hollow:type==='ideal',zener:type==='zener',schottky:type==='schottky',arrows:type==='led'?1:(type==='photo'?-1:0),varactor:type==='varactor'});
-  }
+  if (type==='gnd') ctx.translate(0,4);
+  drawSymbol(ctx,fake,{selected:false});
 }
 
 CL.symbols = { drawSymbol, drawLabels, drawSSForm, drawThumb, drawResistor, drawOpamp, drawVCCS,

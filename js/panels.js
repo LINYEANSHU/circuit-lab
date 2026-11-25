@@ -56,6 +56,8 @@ const UFAM={
   'H':[['H',1],['mH',1e-3],['µH',1e-6],['nH',1e-9]],
   'Hz':[['Hz',1],['kHz',1e3],['MHz',1e6],['GHz',1e9]],
   'S':[['S',1],['mS',1e-3],['µS',1e-6],['nS',1e-9]],
+  'A/V²':[['A/V²',1],['mA/V²',1e-3],['µA/V²',1e-6],['nA/V²',1e-9]],
+  '1/V':[['1/V',1]],
   '°':[['°',1]],
   '':[['',1]],
 };
@@ -73,6 +75,50 @@ function famOf(u){
 function kvRow(k, v, cls='', sub=''){
   return `<div class="kv"><span class="k">${k}${sub?`<small>${sub}</small>`:''}</span><span class="v ${cls}">${v}</span></div>`;
 }
+const analogRegion={
+  active:['正向有源区','Forward active'],reverse:['反向有源区','Reverse active'],
+  cutoff:['截止区','Cutoff'],saturated:['饱和区','Saturation'],ohmic:['电阻区','Ohmic'],
+  linear:['线性区','Linear'],low:['接近下限或限幅','Near or at lower limit'],
+  high:['接近上限或限幅','Near or at upper limit'],
+};
+const analogParamLabels={
+  polarity:'Polarity',bf:'Forward current gain',vaf:'Early voltage',is:'Saturation current',
+  br:'Reverse current gain',cbe:'Base–emitter capacitance',cbc:'Base–collector capacitance',
+  vt0:'Threshold voltage',kp:'Transconductance parameter',lambda:'Channel-length modulation',
+  cgs:'Gate–source capacitance',cgd:'Gate–drain capacitance',cds:'Drain–source capacitance',
+  beta:'Transconductance parameter',a0:'DC open-loop gain',gbw:'Gain–bandwidth product',
+  vlo:'Lower output limit',vhi:'Upper output limit',rin:'Differential input resistance',rout:'Output resistance',
+};
+const modelFmt=(value,unit)=>{
+  const size=Math.abs(value);
+  return size>=1e12||(size>0&&size<1e-15)?value.toExponential(2)+' '+unit:fmt(value,unit);
+};
+const roText=ro=>Number.isFinite(ro)?modelFmt(ro,'Ω'):'∞ Ω';
+function analogRows(el,r,terminals){
+  const q=r.analog,p=q.device.p;
+  const pins=TYPES[el.type].pins;
+  let result=kvRow(pick('模型','Model'),CL.analog.modelName(el.type,p))
+    +kvRow(pick('工作区','Region'),pick(...analogRegion[q.region]));
+  if (q.gm===null){
+    result+=kvRow('A<sub>0,Q</sub>',fmt(q.gain,'V/V'),'gold')
+      +kvRow('f<sub>p</sub>',fmt(p.gbw/p.a0,'Hz'))
+      +kvRow('R<sub>in</sub>',fmt(p.rin,'Ω'))
+      +kvRow('R<sub>out</sub>',fmt(p.rout,'Ω'),'gold');
+  } else {
+    result+=kvRow('g<sub>m</sub>',modelFmt(q.gm,'S'),'gold')
+      +kvRow('r<sub>o</sub>',roText(q.ro),'gold');
+    if (el.type==='bjt') result+=kvRow('r<sub>π</sub>',roText(q.rpi));
+  }
+  if (!terminals) return result;
+  result+=`<table class="data"><thead><tr><th>${pick('端子','Terminal')}</th><th>V</th><th>${pick('流入电流','Current in')}</th></tr></thead><tbody>`
+    +pins.map((pin,i)=>`<tr><td>${esc(pin.n)}</td><td>${modelFmt(q.v[i],'V')}</td><td>${modelFmt(q.currents[i],'A')}</td></tr>`).join('')
+    +(q.gm===null?`<tr><td>${pick('隐含参考地','Internal return')}</td><td>0 V</td><td>${fmt(-q.currents.reduce((a,b)=>a+b),'A')}</td></tr>`:'')
+    +'</tbody></table>';
+  if (el.type==='bjt') result+=kvRow('V<sub>BE</sub>',fmt(q.v[0]-q.v[2],'V'))+kvRow('V<sub>CE</sub>',fmt(r.v,'V'));
+  else if (q.gm!==null) result+=kvRow('V<sub>GS</sub>',fmt(q.v[0]-q.v[2],'V'))+kvRow('V<sub>DS</sub>',fmt(r.v,'V'));
+  else result+=kvRow('V<sub>+</sub>−V<sub>−</sub>',fmt(q.v[0]-q.v[1],'V'));
+  return result;
+}
 function warnChip(list){
   if (!list||!list.length) return '';
   return list.map(w=>`<div class="note warn">${esc(w)}</div>`).join('');
@@ -87,7 +133,8 @@ BUILD.props=(body)=>{
   if (sel.length===1){
     const e=sel[0];
     const defs=PARAM_DEFS[e.type]||[];
-    const presets=DIODE_PRESETS[e.type]||[];
+    const model=CL.analog.isType(e.type);
+    const presets=CL.analog.PRESETS[e.type]||DIODE_PRESETS[e.type]||[];
     let html=`
       <div class="card">
         <h4>${T('Component Parameters <span class="h-en">元件参数</span>')}</h4>
@@ -125,7 +172,7 @@ BUILD.props=(body)=>{
       btn.addEventListener('click', ()=>{
         const p=presets[+btn.dataset.preset];
         app.pushUndo();
-        Object.assign(e.params, p.p);
+        Object.assign(e.params,model?CL.util.defaultParams(e.type):null,p.p);
         app.structuralChange();
       });
     });
@@ -169,6 +216,10 @@ BUILD.props=(body)=>{
   }
 };
 function paramRowHTML(e,d,adv){
+  if(d.k==='polarity'){
+    return `<div class="param-row"><label for="pPolarity">${pick('极性','Polarity')}</label>
+      <select id="pPolarity">${[1,-1].map(p=>`<option value="${p}"${e.params.polarity===p?' selected':''}>${CL.analog.modelName(e.type,{polarity:p})}</option>`).join('')}</select></div>`;
+  }
   const fam=famOf(d.u);
   const u=bestUnit(e.params[d.k]??d.def, fam);
   const val=(e.params[d.k]??d.def)/u[1];
@@ -178,15 +229,18 @@ function paramRowHTML(e,d,adv){
     const min=d.min??0, max=d.max??1, step=d.step??0.01;
     slider=`<input type="range" data-range="${d.k}" min="${min}" max="${max}" step="${step}" value="${e.params[d.k]}">`;
   }
-  const pl = CL.I18N.paramLabel(d);
+  const english=d.k==='vt0'&&e.type==='jfet'?'Normalized pinch-off voltage':analogParamLabels[d.k];
+  const pl = CL.analog.isType(e.type)&&LN()==='en' ? {main:english,sub:d.k} : CL.I18N.paramLabel(d);
+  const suffix=d.u&&!UFAM[d.u]?d.u:'';
   return `<div class="param-row" data-param="${d.k}">
-    <label>${pl.main}<small>${pl.sub}</small></label>
+    <label for="model-${d.k}">${pl.main}<small>${pl.sub}</small></label>
     ${slider}
-    <input type="text" data-num="${d.k}" value="${Math.abs(val)<1e6? +val.toPrecision(5): val.toExponential(3)}">
-    <select data-unit="${d.k}">${(UFAM[fam]||UFAM['']).map(x=>`<option value="${x[1]}"${x[0]===u[0]?' selected':''}>${x[0]}</option>`).join('')}</select>
+    <input type="text" id="model-${d.k}" data-num="${d.k}" value="${Math.abs(val)<1e6? +val.toPrecision(5): val.toExponential(3)}">
+    <select data-unit="${d.k}" aria-label="${pick('单位','Unit')}">${(UFAM[fam]||UFAM['']).map(x=>`<option value="${x[1]}"${x[0]===u[0]?' selected':''}>${x[0]||suffix}</option>`).join('')}</select>
   </div>`;
 }
 function bindParamRows(body, e){
+  body.querySelector('#pPolarity')?.addEventListener('change',event=>app.paramChanged(e,'polarity',+event.target.value));
   body.querySelectorAll('[data-param]').forEach(row=>{
     const k=row.dataset.param;
     const num=row.querySelector('[data-num]');
@@ -194,6 +248,16 @@ function bindParamRows(body, e){
     const range=row.querySelector('[data-range]');
     const apply=()=>{
       const v=CL.util.parseVal(num.value)*Number(unit.value);
+      if (CL.analog.isType(e.type)&&!CL.analog.validParams(e.type,{...e.params,[k]:v})){
+        const d=PARAM_DEFS[e.type].find(p=>p.k===k);
+        num.value=+(e.params[k]/Number(unit.value)).toPrecision(5);
+        num.focus();
+        const range=`${fmt(d.min,d.u)} … ${fmt(d.max,d.u)}`;
+        app.toast(k==='vlo'||k==='vhi'
+          ?pick('检查输出上下限，最小间隔为 1 mV。','Check the output limits. Minimum separation is 1 mV.')
+          :pick(`请输入范围内的数值 ${range}`,`Enter a value within ${range}`),'err');
+        return;
+      }
       if (isFinite(v)){ app.paramChanged(e, k, v); }
     };
     num.addEventListener('change', apply);
@@ -226,12 +290,13 @@ REFRESH.props=(body)=>{
   if (r){
     html+=kvRow(T('电压 V'), fmt(r.v,'V'),'blue');
     html+=kvRow(T('电流 I'), fmt(r.i,'A'),'orange');
-    html+=kvRow(T('功耗 P'), fmt(Math.abs(r.p),'W'));
+    html+=r.analog?kvRow(pick('端口净功率','Net port power'),fmt(r.p,'W')):kvRow(T('功耗 P'),fmt(Math.abs(r.p),'W'));
     if (r.state) html+=kvRow(T('状态'), r.state.tag);
     if (r.vj!==undefined) html+=kvRow(T('结电压 V<sub>j</sub>'), fmt(r.vj,'V'));
     if (r.gd!==undefined) html+=kvRow('g<sub>d</sub>', fmt(r.gd,'S'),'gold');
     if (r.gd>0) html+=kvRow('r<sub>d</sub>', fmt(1/r.gd,'Ω'),'gold');
     if (e.type==='led') html+=kvRow(T('相对亮度'), (clampPct(Math.abs(r.i)/0.02)*100).toFixed(0)+' %','green');
+    if (r.analog) html+=analogRows(e,r,true);
   } else if (e.type==='gnd'){ html=`<div class="note">${T('参考节点 (0 V)')}</div>`; }
   dcb.innerHTML=html;
 };
@@ -241,8 +306,10 @@ function clampPct(x){ return clamp(x,0,1); }
 BUILD.dc=(body)=>{
   body.innerHTML=`
     <div id="dcStatus"></div>
+    <div class="btn-row analysis-export"><button class="btn" id="exportOp">${pick('导出 SPICE .op','Export SPICE .op')}</button></div>
     <div class="card"><h4>${T('Node Voltages <span class="h-en">节点电压</span>')}</h4><div id="dcNodes"></div></div>
     <div class="card"><h4>${T('Elements · V / I / P <span class="h-en">元件结果 (点击行选中)</span>')}</h4><div id="dcElems"></div></div>
+    <div class="card" id="dcAnalogCard" hidden><h4>${pick('有源器件工作点','Active-device operating points')}</h4><div id="dcAnalog"></div></div>
     <div class="card">
       <h4>${T('DC Sweep <span class="h-en">直流扫描 · 转移特性</span>')}</h4>
       <div class="param-row"><label>${T('扫描源')}</label><select id="swSrc"></select></div>
@@ -255,17 +322,20 @@ BUILD.dc=(body)=>{
     </div>
     ${CL.explain.ANALYSIS.dc}`;
   body.querySelector('#swRun').addEventListener('click', runDCSweep);
+  body.querySelector('#exportOp').addEventListener('click',()=>app.exportSpice({kind:'op'}));
   refreshDcSelects(body, true);
 };
 REFRESH.dc=(body)=>{
   const st=app.state, dc=st.dc;
   const status=body.querySelector('#dcStatus');
   if (!status) return;
+  body.querySelector('#exportOp').disabled=!dc?.ok||!st.circuit.elements.some(e=>e.type!=='gnd');
   if (!dc){ status.innerHTML=`<span class="chip warn">${T('无结果')}</span>`; return; }
   if (!dc.ok){
     status.innerHTML=`<span class="chip err">${T('DC 求解失败')}</span>`+warnChip([dc.error])+warnChip(dc.warnings);
     body.querySelector('#dcNodes').innerHTML='';
     body.querySelector('#dcElems').innerHTML='';
+    body.querySelector('#dcAnalogCard').hidden=true;
     return;
   }
   status.innerHTML=`<span class="chip ok">${T('收敛 · Newton–Raphson {n} 次迭代', {n:dc.iters})}</span>
@@ -286,7 +356,7 @@ REFRESH.dc=(body)=>{
     if (!r) { eh+=`<tr data-elem="${e2.id}"><td>${esc(e2.name)}</td><td>—</td><td>—</td><td>—</td><td></td></tr>`; continue; }
     eh+=`<tr data-elem="${e2.id}"><td>${esc(e2.name)} <span class="tag">${TN(e2.type)}</span></td>
       <td>${fmt(r.v,'V',2)}</td><td>${fmt(r.i,'A',2)}</td><td>${fmt(Math.abs(r.p),'W',2)}</td>
-      <td>${r.state?`<span class="chip ${r.state.cls}" style="font-size:10px;padding:1px 7px">${r.state.tag}</span>`:''}</td></tr>`;
+      <td>${r.analog?pick(...analogRegion[r.analog.region]):r.state?`<span class="chip ${r.state.cls}" style="font-size:10px;padding:1px 7px">${r.state.tag}</span>`:''}</td></tr>`;
   }
   eh+=`<tr><td><b>${T('合计耗散')}</b></td><td></td><td></td><td><b>${fmt(dc.totalDiss,'W',2)}</b></td><td></td></tr>`;
   const et=body.querySelector('#dcElems');
@@ -295,6 +365,11 @@ REFRESH.dc=(body)=>{
     tr.style.cursor='pointer';
     tr.addEventListener('click', ()=>app.setSelection([{kind:'elem', id:tr.dataset.elem}]));
   });
+  const active=st.circuit.elements.filter(e=>dc.elemRes.get(e.id)?.analog);
+  body.querySelector('#dcAnalogCard').hidden=active.length===0;
+  body.querySelector('#dcAnalog').innerHTML=active.map(e=>
+    `<details class="analog-details"${active.length===1?' open':''}><summary>${esc(e.name)} · ${TN(e.type)}</summary>${analogRows(e,dc.elemRes.get(e.id),true)}</details>`
+  ).join('');
   refreshDcSelects(body, false);
 };
 function refreshDcSelects(body, useDefault){
@@ -306,7 +381,7 @@ function refreshDcSelects(body, useDefault){
   const tgts=[];
   for (const n of (st.net?st.net.nodes:[])) tgts.push({v:'n'+n.idx, t:'V('+n.name+')'});
   for (const e of st.circuit.elements){
-    if (CL.util.isDiodeType(e.type)) tgts.push({v:'i'+e.id, t:'I('+e.name+')'});
+    if (CL.util.isDiodeType(e.type)||CL.analog.isType(e.type)) tgts.push({v:'i'+e.id, t:'I('+e.name+')'});
   }
   tgtSel.innerHTML=tgts.map(t=>`<option value="${t.v}">${esc(t.t)}</option>`).join('');
   if (useDefault && st.outNode!=null){
@@ -481,7 +556,7 @@ BUILD.ss=(body)=>{
     </div>
     <div class="card"><h4>${T('转换对应表 <span class="h-en">Original → Small-Signal</span>')}</h4><div id="ssMap"></div></div>
     <div class="card"><h4>${T('传递特性 @ f₀ <span class="h-en">Transfer (需设置输入/输出节点)</span>')}</h4><div id="ssH"></div></div>
-    <div class="card">
+    <div class="card" id="ssDiodeLesson">
       <h4>${T('线性近似 vs 真实响应 <span class="h-en">Linearization Quality</span>')}</h4>
       <div id="ssLinHint" class="note">${T('需要: 电路中有一个带 AC 分量的电压源。下面滑块直接修改它的 AC 幅度。')}</div>
       <div class="rrow"><label>${T('AC 幅度')}</label><input type="range" id="ssAmp" min="0.001" max="0.6" step="0.001" value="0.01">
@@ -519,7 +594,14 @@ REFRESH.ss=(body)=>{
     const mult={'Hz':1,'kHz':1e3,'MHz':1e6}[u]||1;
     if (isFinite(st.settings.f0/mult)) f0el.value=+(st.settings.f0/mult).toPrecision(5);
   }
-  if (!dc||!dc.ok){ dd.innerHTML=`<div class="note warn">${T('需要先成功求解 DC 工作点')}</div>`; return; }
+  body.querySelector('#btnGenSS').disabled=!dc?.ok;
+  body.querySelector('#btnCmpSS').disabled=!dc?.ok;
+  if (!dc||!dc.ok){
+    dd.innerHTML=`<div class="note warn">${T('需要先成功求解 DC 工作点')}</div>`;
+    for (const id of ['ssMap','ssH']) body.querySelector('#'+id).textContent='';
+    body.querySelector('#ssDiodeLesson').hidden=true;
+    return;
+  }
   /* 每个二极管的 gd/rd 卡片 */
   const diodes=st.circuit.elements.filter(e=>CL.util.isDiodeType(e.type));
   let html='';
@@ -544,7 +626,12 @@ REFRESH.ss=(body)=>{
     </div>`;
     if (info&&info.note) html+=`<div class="note">${info.note}</div>`;
   }
-  dd.innerHTML=html||`<div class="note">${T('电路中没有二极管')}</div>`;
+  for (const e of st.circuit.elements){
+    const r=dc.elemRes.get(e.id);
+    if (r?.analog) html+=`<details class="analog-details" open><summary>${esc(e.name)} · ${TN(e.type)}</summary>`
+      +analogRows(e,r,false)+analogBranches(e,r.analog)+'</details>';
+  }
+  dd.innerHTML=html;
 
   /* 对应表 */
   const mp=body.querySelector('#ssMap');
@@ -556,7 +643,7 @@ REFRESH.ss=(body)=>{
   const hEl=body.querySelector('#ssH');
   if (st.acH){
     hEl.innerHTML=kvRow('|H(jω₀)|', fmt(st.acH.mag,''),'gold')+
-      kvRow('增益', isFinite(st.acH.dB)? st.acH.dB.toFixed(2)+' dB':'−∞')+
+      kvRow(pick('增益','Gain'),isFinite(st.acH.dB)?st.acH.dB.toFixed(2)+' dB':'−∞')+
       kvRow(T('相位'), st.acH.ph.toFixed(1)+'°','purple')+
       kvRow('V<sub>out</sub>(f₀)', `${fmt(st.acH.vout.re,'V')} ${st.acH.vout.im>=0?'+j':'−j'}${fmt(Math.abs(st.acH.vout.im),'V')}`)+
       `<div class="note">${T('H = V<sub>out</sub>/V<sub>in</sub>, 在 f₀={f0} 处由小信号电路求解。输入/输出节点: 右键引脚设置 (绿色 IN / 紫色 OUT 标记)。', {f0:fmt(st.settings.f0,'Hz',2)})}</div>`;
@@ -565,20 +652,46 @@ REFRESH.ss=(body)=>{
   }
   /* 线性 vs 实际 */
   const src=st.linSource;
+  body.querySelector('#ssDiodeLesson').hidden=!diodes.some(e=>e.type!=='varactor');
+  if (body.querySelector('#ssDiodeLesson').hidden) return;
   const hint=body.querySelector('#ssLinHint');
   const ampRow=body.querySelector('#ssAmp');
   if (!src){
     hint.innerHTML=`<div class="note warn">${T('电路中没有电压源的 AC 分量 — 给电源设置 AC 扰动幅度 (选中电源 → AC 扰动幅度), 即可观察线性化效果。')}</div>`;
     ampRow.parentElement.style.display='none';
-    body.querySelector('#ssLinCv')?.parentElement.remove();
+    body.querySelector('#ssLinCv').parentElement.hidden=true;
   } else {
     hint.style.display='none';
     ampRow.parentElement.style.display='';
+    body.querySelector('#ssLinCv').parentElement.hidden=false;
     if (document.activeElement!==ampRow) ampRow.value=src.params.ac;
     body.querySelector('#ssAmpV').textContent=fmt(src.params.ac,'V');
     drawLinComparison(body);
   }
 };
+function analogBranches(el,model){
+  const terminal=i=>i<0?'0':i===3?pick('极点节点','Pole'):TYPES[el.type].pins[i].n;
+  const pair=(a,b)=>`${esc(terminal(a))}–${esc(terminal(b))}`;
+  const rows=[];
+  for (const {a,b,slopes} of model.dc){
+    for (const [c,d,g] of slopes){
+      if (!g) continue;
+      const resistor=a===c&&b===d;
+      rows.push({a,b,kind:resistor?'r':'g',value:resistor?modelFmt(1/g,'Ω'):`${modelFmt(g,'S')} × v(${pair(c,d)})`});
+    }
+  }
+  for (const {a,b,c} of model.caps) rows.push({a,b,kind:'c',value:fmt(c,'F')});
+  const diagrams={
+    r:'M 2,9 H 12 L 15,5 19,13 23,5 27,13 31,5 35,13 38,9 H 48',
+    c:'M 2,9 H 22 M 22,3 V 15 M 28,3 V 15 M 28,9 H 48',
+    g:'M 2,9 H 15 L 25,2 35,9 25,16 15,9 M 35,9 H 48 M 20,9 H 30 L 27,6 M 30,9 L 27,12',
+  };
+  return `<table class="data"><thead><tr><th>${pick('支路','Branch')}</th><th>${pick('线性元件','Linear element')}</th></tr></thead><tbody>`
+    +rows.map(({a,b,kind,value})=>`<tr><td><span class="linear-branch"><span>${esc(terminal(a))}</span>
+      <svg width="50" height="18" viewBox="0 0 50 18" aria-hidden="true"><path d="${diagrams[kind]}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      <span>${esc(terminal(b))}</span></span></td><td>${value}</td></tr>`).join('')
+    +'</tbody></table>';
+}
 /* 线性 vs 实际: 跑一次小瞬态 */
 function drawLinComparison(body){
   const st=app.state, dc=st.dc;
@@ -745,9 +858,15 @@ function availTraces(st){
     if (e.type==='cap'){
       list.push({key:'cv_'+e.id, label:'v_C('+e.name+')', type:'elem', ref:e.id, sub:'cv', color:pal[ci++%pal.length], defaultOn:true});
     }
-    if (e.type==='opamp'){
+    if (e.type==='opamp'||e.type==='opampFinite'){
       list.push({key:'v_'+e.id, label:'vout('+e.name+')', type:'elem', ref:e.id, sub:'v', color:pal[ci++%pal.length], defaultOn:true});
       list.push({key:'i_'+e.id, label:'iout('+e.name+')', type:'elem', ref:e.id, sub:'i', color:pal[ci++%pal.length], defaultOn:false});
+    }
+    if (CL.analog.isType(e.type)&&e.type!=='opampFinite'){
+      const [,,reference]=TYPES[e.type].pins;
+      const output=TYPES[e.type].pins[1].n;
+      list.push({key:'v_'+e.id,label:`v${output}${reference.n}(${e.name})`,type:'elem',ref:e.id,sub:'v',color:pal[ci++%pal.length],defaultOn:false});
+      list.push({key:'i_'+e.id,label:`i${output}(${e.name})`,type:'elem',ref:e.id,sub:'i',color:pal[ci++%pal.length],defaultOn:false});
     }
     if (e.type==='vccs'){
       list.push({key:'v_'+e.id, label:'vout('+e.name+')', type:'elem', ref:e.id, sub:'v', color:pal[ci++%pal.length], defaultOn:true});
@@ -802,88 +921,114 @@ function runTran(body, force){
 
 /* ════════════════ 频率响应页 ════════════════ */
 BUILD.ac=(body)=>{
-  const cfg=pst.acCfg= pst.acCfg|| {fmin:10, fmax:1e7, pts:80};
+  const cfg=app.state.settings.acSweep||CL.spice.DEFAULT_SWEEP;
   body.innerHTML=`
     <div class="card">
-      <h4>${T('AC Analysis Setup <span class="h-en">基于工作点线性化</span>')}</h4>
-      <div class="param-row"><label>${T('输入节点 IN')}</label><select id="acIn"></select></div>
-      <div class="param-row"><label>${T('输出节点 OUT')}</label><select id="acOut"></select></div>
-      <div class="param-row"><label>f min</label><input type="text" id="acFmin" value="${cfg.fmin}"><select id="acFminU"><option>Hz</option><option selected>kHz</option></select></div>
-      <div class="param-row"><label>f max</label><input type="text" id="acFmax" value="${cfg.fmax/1e6}"><select id="acFmaxU"><option>kHz</option><option selected>MHz</option><option>GHz</option></select></div>
-      <div class="btn-row"><button class="btn primary" id="acRun">${T('▶ 运行频率扫描')}</button></div>
+      <h4>${pick('交流扫频 .ac','AC Sweep .ac')}</h4>
+      <div class="param-row"><label for="acIn">${T('输入节点 IN')}</label><select id="acIn"></select></div>
+      <div class="param-row"><label for="acOut">${T('输出节点 OUT')}</label><select id="acOut"></select></div>
+      <div class="param-row"><label for="acFmin">${pick('起始频率 (Hz)','Start (Hz)')}</label><input type="text" id="acFmin" value="${cfg.fmin}"></div>
+      <div class="param-row"><label for="acFmax">${pick('终止频率 (Hz)','Stop (Hz)')}</label><input type="text" id="acFmax" value="${cfg.fmax}"></div>
+      <div class="param-row"><label for="acPts">${pick('每十倍频程点数','Points / decade')}</label><input type="text" id="acPts" inputmode="numeric" value="${cfg.points}"></div>
+      <div class="btn-row">
+        <button class="btn primary" id="acRun">${pick('运行扫频','Run sweep')}</button>
+        <button class="btn" id="exportAc" disabled>${pick('导出 SPICE .ac','Export SPICE .ac')}</button>
+      </div>
+      <div id="acInfo" role="status" aria-live="polite"></div>
     </div>
     ${chartBox('acMag',T('Bode 幅频 |H| (dB), 对数频率轴'),190)}
     ${chartBox('acPh',T('相频 ∠H (°)'),150)}
-    <div id="acInfo"></div>
-    ${CL.explain.ANALYSIS.ac}`;
-  body.querySelector('#acRun').addEventListener('click', ()=>{ pst.acStale=true; runAC(body); });
-  for (const [id,cb] of [['acIn',null],['acOut',null],['acFmin',null],['acFmax',null],['acFminU',null],['acFmaxU',null]]){
-    const e2=body.querySelector('#'+id);
-    if (e2) e2.addEventListener('change', ()=>{ pst.acStale=true; runAC(body); });
+    <div id="acDevices"></div>`;
+  body.querySelector('#acRun').addEventListener('click',()=>runAC(body));
+  body.querySelector('#exportAc').addEventListener('click',()=>{
+    const cfg=runAC(body);
+    if (cfg) app.exportSpice({kind:'ac',...cfg});
+  });
+  for (const id of ['acIn','acOut','acFmin','acFmax','acPts']){
+    body.querySelector('#'+id).addEventListener('change',()=>runAC(body));
   }
-  pst.acStale=true;
 };
 REFRESH.ac=(body)=>{
   const st=app.state;
-  const inSel=body.querySelector('#acIn');
-  if (!inSel) return;
-  /* 节点选项 */
-  const opts=[{v:'0',t:'GND (0 V)'}];
-  if (st.net) for (const n of st.net.nodes) opts.push({v:String(n.idx), t:n.name});
-  const cur=pst.acCfg;
-  const selHTML=(sel, val)=>{
-    sel.innerHTML=opts.map(o=>`<option value="${o.v}"${String(val)===o.v?' selected':''}>${esc(o.t)}</option>`).join('');
+  const inSel=body.querySelector('#acIn'),outSel=body.querySelector('#acOut');
+  if(!inSel) return;
+  const nodes=st.net?.nodes||[];
+  const previous=pst.acSelection;
+  const sameCircuit=previous?.circuit===st.circuit && previous.inFlag===st.inNode && previous.outFlag===st.outNode;
+  const source=st.circuit.elements.find(e=>CL.util.isVSourceType(e.type)&&e.params.ac>0);
+  const defaultIn=st.inNode>0?st.inNode:st.net?.pn(source||{},0)||nodes[0]?.idx;
+  const defaultOut=st.outNode??nodes.find(n=>n.idx!==defaultIn)?.idx??defaultIn;
+  const fill=(sel,options,selected,otherwise)=>{
+    const use=options.find(o=>o.idx===selected)?.idx??otherwise;
+    sel.innerHTML=options.map(o=>`<option value="${o.idx}"${o.idx===use?' selected':''}>${esc(o.name)}</option>`).join('');
   };
-  /* 默认: 用电路里的 IN/OUT 标记 */
-  if (cur.inNode==null||!opts.find(o=>String(cur.inNode)===o.v)) cur.inNode=st.inNode??(st.net&&st.net.nodes[0]?st.net.nodes[0].idx:0);
-  if (cur.outNode==null||!opts.find(o=>String(cur.outNode)===o.v)) cur.outNode=st.outNode??0;
-  selHTML(inSel, cur.inNode); selHTML(body.querySelector('#acOut'), cur.outNode);
-  inSel.onchange=()=>{ cur.inNode=+inSel.value; pst.acStale=true; runAC(body); };
-  body.querySelector('#acOut').onchange=e2=>{ cur.outNode=+e2.target.value; pst.acStale=true; runAC(body); };
-  if (pst.acStale) runAC(body);
+  fill(inSel,nodes,sameCircuit?previous.inNode:null,defaultIn);
+  fill(outSel,[{idx:0,name:'GND (0 V)'},...nodes],sameCircuit?previous.outNode:null,defaultOut);
+  runAC(body);
 };
 function runAC(body){
   const st=app.state;
-  const cfg=pst.acCfg;
-  if (!st.ss){ return; }
-  /* 无 AC 激励提示 */
-  const hasAC = st.circuit.elements.some(e=>(CL.util.isVSourceType(e.type)||e.type==='idc') && (e.params.ac||0)>0);
-  const info0=body.querySelector('#acInfo');
-  if (!hasAC){
-    if (info0) info0.innerHTML=`<div class="note warn">${T('电路中没有 AC 激励源 — 小信号电路里所有独立源都被置零, H(jω)≡0。请选中一个电压源, 设置「AC 扰动幅度」> 0 后再运行。')}</div>`;
-    const mC0=charts.acMag; if (mC0) mC0.setData([]);
-    return;
+  const read=id=>body.querySelector('#'+id).value;
+  const {parseVal}=CL.util;
+  const cfg={inNode:+read('acIn'),outNode:+read('acOut'),fmin:parseVal(read('acFmin')),
+    fmax:parseVal(read('acFmax')),points:Number(read('acPts'))};
+  pst.acSelection={circuit:st.circuit,inFlag:st.inNode,outFlag:st.outNode,inNode:cfg.inNode,outNode:cfg.outNode};
+  const mC=charts.acMag?.cv.isConnected?charts.acMag:(charts.acMag=mkChart('acMag',{yUnit:'dB'}));
+  const pC=charts.acPh?.cv.isConnected?charts.acPh:(charts.acPh=mkChart('acPh',{yUnit:'°'}));
+  const info=body.querySelector('#acInfo'), devices=body.querySelector('#acDevices');
+  const exportButton=body.querySelector('#exportAc');
+  const fail=message=>{
+    info.innerHTML=`<div class="note warn">${esc(message)}</div>`;
+    exportButton.disabled=true;
+    st.acSweep=null;
+    mC.setData([]);
+    pC.setData([]);
+    return null;
+  };
+  const active=st.circuit.elements.filter(el=>st.dc?.elemRes?.get(el.id)?.analog);
+  devices.innerHTML=active.length?`<div class="card"><h4>${pick('扫频所用工作点','Operating-point model for sweep')}</h4>`+active.map(el=>
+    `<details class="analog-details"${active.length===1?' open':''}><summary>${esc(el.name)}</summary>${analogRows(el,st.dc.elemRes.get(el.id),false)}</details>`
+  ).join('')+'</div>':'';
+  if (!st.ss) return fail(pick('先在工作点页检查电路并完成求解。','Resolve the circuit on the Operating Point tab first.'));
+  if (!CL.spice.validSweep(cfg)) return fail(pick(
+    '频率范围为 0.001 Hz 至 1 THz，起点须小于终点。每十倍频程 1–200 点，最多 1,601 点。',
+    'Use 0.001 Hz to 1 THz with start below stop. Enter 1–200 points per decade and stay within 1,601 total points.'
+  ));
+  const {fmin,fmax,points,inNode,outNode}=cfg;
+  const saved=st.settings.acSweep||CL.spice.DEFAULT_SWEEP;
+  if (saved.fmin!==fmin||saved.fmax!==fmax||saved.points!==points){
+    st.settings.acSweep={fmin,fmax,points};
+    app.scheduleAutosave();
   }
-  const fmin=CL.util.parseVal(body.querySelector('#acFmin').value)*({'Hz':1,'kHz':1e3}[body.querySelector('#acFminU').value]||1);
-  const fmax=CL.util.parseVal(body.querySelector('#acFmax').value)*({'kHz':1e3,'MHz':1e6,'GHz':1e9}[body.querySelector('#acFmaxU').value]||1);
-  cfg.fmin=fmin; cfg.fmax=fmax;
-  pst.acStale=false;
-  const res=CL.solver.acSweep(st.ss.nAll, st.ss.ssElems, cfg.inNode, cfg.outNode, fmin, fmax, cfg.pts||80);
+  const hasAC=st.circuit.elements.some(e=>(CL.util.isVSourceType(e.type)||e.type==='idc')&&e.params.ac>0);
+  if (!hasAC) return fail(pick('先给独立电压源或电流源设置非零 AC 幅度。','Set a nonzero AC amplitude on an independent voltage or current source.'));
+  if (!inNode) return fail(pick('请选择接地以外的输入节点。','Choose a non-ground input node.'));
+  const pts=1+Math.ceil(points*Math.log10(fmax/fmin));
+  const res=CL.solver.acSweep(st.ss.nAll,st.ss.ssElems,inNode,outNode,fmin,fmax,pts);
+  if (!res.f.length) return fail(pick('扫频无法求解，或输入节点没有交流电压。','The sweep could not solve, or the input node has no AC voltage.'));
   st.acSweep=res;
-  let f3=null;
-  if (res.f.length>5){
-    const lf=(res.dB[0]+res.dB[1]+res.dB[2])/3;
-    for (let i=1;i<res.f.length;i++){ if (res.dB[i]<lf-3){ f3=res.f[i]; break; } }
+  exportButton.disabled=false;
+  const mark=[];
+  const f0=st.settings.f0;
+  const reference=f0>=fmin&&f0<=fmax?CL.solver.solveTransfer(st.ss,inNode,outNode,f0):null;
+  if (reference) mark.push({x:f0,color:'#ffd166',label:'f₀'});
+  let f3;
+  const threshold=res.dB[0]-3;
+  const crossing=res.dB.findIndex((db,i)=>i>0&&db<=threshold);
+  if (crossing>0){
+    const lower=crossing-1;
+    const fraction=(res.dB[lower]-threshold)/(res.dB[lower]-res.dB[crossing]);
+    f3=res.f[lower]*Math.pow(res.f[crossing]/res.f[lower],fraction);
+    mark.push({x:f3,color:'#ff9e5e',label:'−3 dB'});
   }
-  const mC=charts.acMag&&charts.acMag.cv.isConnected? charts.acMag : (charts.acMag=mkChart('acMag',{yUnit:'dB'}));
-  const pC=charts.acPh&&charts.acPh.cv.isConnected? charts.acPh : (charts.acPh=mkChart('acPh',{yUnit:'°'}));
-  if (mC) mC.setData([{x:res.f,y:res.dB,color:'#5ab0ff',width:1.8}],{xLog:true,xLabel:'f (Hz)',yLabel:'|H| (dB)',
-    vlines:[{x:st.settings.f0,color:'#ffd166',label:'f₀'}, ...(f3?[{x:f3,color:'#ff9e5e',label:'-3dB'}]:[])]});
-  if (pC) pC.setData([{x:res.f,y:res.ph,color:'#cf8df0',width:1.8}],{xLog:true,xLabel:'f (Hz)',yLabel:'∠H (°)'});
-  /* f0 处读数 */
-  let idx=0; for (let i=0;i<res.f.length;i++) if (res.f[i]<=st.settings.f0) idx=i;
-  const info=body.querySelector('#acInfo');
-  if (info){
-      info.innerHTML=kvRow('节点', `${nodeNameAt(st,cfg.inNode)} → ${nodeNameAt(st,cfg.outNode)}`)+
-      kvRow('@f₀', `${fmt(st.settings.f0,'Hz',2)}: ${res.dB[idx]?res.dB[idx].toFixed(2):'—'} dB, ∠${res.ph[idx]?res.ph[idx].toFixed(1):'—'}°`,'gold')+
-      (f3? kvRow(T('-3dB 频率'), fmt(f3,'Hz',3),'orange') : '')+
-      `<div class="note">${T('所有 AC 分析在 DC 工作点处线性化: r<sub>d</sub>、C<sub>j</sub> 由 Q 点决定。含结电容的二极管在高端频率会表现出低通特性。')}</div>`;
-  }
-}
-function nodeNameAt(st, ni){
-  if (!ni) return 'GND';
-  const n=st.net.nodes.find(x=>x.idx===ni);
-  return n?n.name:'?';
+  mC.setData([{x:res.f,y:res.dB,color:'#5ab0ff',width:1.8}],{xLog:true,xLabel:'f (Hz)',yLabel:'|H| (dB)',vlines:mark});
+  pC.setData([{x:res.f,y:res.ph,color:'#cf8df0',width:1.8}],{xLog:true,xLabel:'f (Hz)',yLabel:'∠H (°)',vlines:mark.slice(0,reference?1:0)});
+  const inName=st.net.nodes.find(n=>n.idx===inNode)?.name||'?',outName=st.net.nodes.find(n=>n.idx===outNode)?.name||'GND';
+  info.innerHTML=kvRow('H',`${esc(inName)} → ${esc(outName)}`)
+    +(reference?kvRow(`@${fmt(f0,'Hz')}`,`${reference.dB.toFixed(2)} dB · ${reference.ph.toFixed(1)}°`,'gold'):'')
+    +(f3?kvRow(pick('相对起点 −3 dB','−3 dB from start'),fmt(f3,'Hz'),'orange'):'')
+    +(res.f.length<pts?`<div class="note warn">${pick('部分频点无法求解。','Some frequencies could not be solved.')}</div>`:'');
+  return cfg;
 }
 
 /* ════════════════ 物理关系页 ════════════════ */

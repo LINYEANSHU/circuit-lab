@@ -160,7 +160,8 @@ function build(circuit){
     if (n.idx===0) continue;
     const kinds = new Set(n.terms.filter(t=>t.kind==='pin').map(t=>t.el.type));
     const hasCond = [...kinds].some(t=>condTypes.has(t));
-    const hasSemi = [...kinds].some(t=>semiTypes.includes(t));
+    const hasSemi = n.terms.some(t=>t.kind==='pin'&&(semiTypes.includes(t.el.type)
+      ||(CL.analog.isType(t.el.type)&&!(t.el.type==='mosfet'&&t.pin===0))));
     if (!hasCond && !hasSemi) warnings.push(T('节点 {name} 只连接了电容/开路元件 — DC 下为悬空节点，电位不定', {name:n.name}));
   }
 

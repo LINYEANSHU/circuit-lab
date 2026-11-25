@@ -5,7 +5,7 @@
 </p>
 
 **Build a circuit, change its parameters, and connect operating points to waveforms and small-signal equivalents.**
-Circuit Lab solves DC, AC small-signal and transient responses with MNA, alongside 15 editable experiments, an oscilloscope and bilingual teaching notes.
+Circuit Lab solves DC, AC small-signal and transient responses with MNA, alongside 20 editable experiments, an oscilloscope and bilingual teaching notes.
 
 **[Download for Windows (x64)](https://github.com/LINYEANSHU/circuit-lab/releases/download/windows-v1.0.0/circuit-lab-windows-x64.zip)** · [Release notes](https://github.com/LINYEANSHU/circuit-lab/releases/tag/windows-v1.0.0)
 
@@ -49,13 +49,20 @@ Open **http://127.0.0.1:8000**. Try a modern Chrome, Edge or Firefox. No build s
 - **Edit**: place components, wire pins, make T-junctions, add probe and IN / OUT markers, and undo or redo.
 - **Analyze**: DC operating points, I–V curves, AC magnitude and phase, Bode plots, transients, small-signal equivalents and comparisons.
 - **Measure**: four-channel oscilloscope, Vpp / mean / RMS / frequency, dual cursors and CSV export.
-- **Devices**: RLC, voltage and current sources, switches and meters, ideal op-amps, VCCS, and PN, ideal, Zener, Schottky, LED, photodiode and varactor models.
+- **Devices**: RLC, voltage and current sources, switches and meters, ideal and nonideal op-amps, VCCS, diode models, and complementary BJT, MOSFET and JFET models.
 - **Save**: local autosave, named saves, JSON import / export and schematic PNG export. Imports are checked for structure, numeric parameters and valid probe references.
 - **Use narrow screens**: switch between the circuit, component library and analysis panel from the top bar; each gets the available width.
 
-## Fifteen experiments
+## Amplifier analysis and SPICE export
 
-Each loaded experiment remains editable and includes challenges evaluated against the current circuit.
+1. Load the common-emitter BJT, common-source MOSFET or JFET, or nonideal op-amp bandwidth example. Select the active device to load a built-in model preset and edit its parameters.
+2. Open **DC Point** for operating region, terminal voltages and currents, transconductance and output resistance. Op-amp readouts include local open-loop gain, the dominant pole and input and output resistances.
+3. In **Frequency**, choose input and output nodes, frequency bounds and points per decade. **Small-Sig** draws the equivalent schematic and lists its linear branches.
+4. Export a `.op` deck from **DC Point** or a `.ac` deck from **Frequency**. The `.cir` file includes device cards, models, an analysis command and comments identifying the IN and OUT nodes.
+
+## Twenty experiments
+
+Every experiment remains editable. Experiments with challenges evaluate them against the current circuit.
 
 | Experiment | What to inspect |
 | --- | --- |
@@ -68,6 +75,9 @@ Each loaded experiment remains editable and includes challenges evaluated agains
 | Diode OR gate / voltage doubler | Supply handover and capacitor charging |
 | Switch and meters | Switching and measurement |
 | Inverting / non-inverting amplifier | Ideal op-amps and feedback gain |
+| RC low-pass filter design | Passband, cutoff and stopband |
+| Common-emitter BJT / common-source MOSFET and JFET | Bias, region, inverting gain and parasitic branches |
+| Nonideal op-amp bandwidth | Closed-loop gain, finite bandwidth and output clipping |
 
 ## Controls
 
@@ -88,7 +98,7 @@ Each loaded experiment remains editable and includes challenges evaluated agains
 
 DC uses Newton–Raphson with junction-voltage limiting, gmin and source stepping. AC linearizes at the DC operating point and solves complex MNA. Transients use implicit Backward Euler integration. Temperature feeds the diode models; ideal op-amps use nullor constraints.
 
-This solver targets small teaching circuits. The op-amp model does not include supply-rail saturation, bandwidth or slew rate. AC small-signal results describe the linear response near the operating point. Large or ill-conditioned circuits can fail to converge; parasitic effects depend on the implemented device model.
+The BJT uses a two-junction model with the Early effect. MOSFETs and JFETs use square-law channel models with editable parasitic capacitances. The nonideal op-amp models finite open-loop gain, one dominant pole, input and output resistances and output limits referenced to ground. AC small-signal results describe the linear response near the operating point. Vendor-specific models and additional parasitics can give different results in external SPICE tools.
 
 Browser storage depends on the site and browser environment. Export a JSON file when you need to retain a circuit.
 
@@ -97,6 +107,7 @@ Browser storage depends on the site and browser environment. Export a JSON file 
 | File | Responsibility |
 | --- | --- |
 | [netlist.js](js/netlist.js) / [solver.js](js/solver.js) | Node extraction and numerical solving |
+| [analog.js](js/analog.js) / [spice.js](js/spice.js) | Active-device models, linearized branches and SPICE export |
 | [smallsig.js](js/smallsig.js) / [util.js](js/util.js) | Small-signal equivalents, device models and parameters |
 | [workbench.js](js/workbench.js) / [scope.js](js/scope.js) | Schematic interactions and oscilloscope |
 | [document.js](js/document.js) / [app.js](js/app.js) | Import validation, state and storage |
@@ -106,7 +117,7 @@ CI uses Node.js 22. Run syntax checks and the existing regression tests in Power
 
 ```powershell
 Get-ChildItem js -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE) { throw $_.FullName } }
-node --test test/document.test.cjs
+node --test test/*.test.cjs desktop/tests/bundle.test.cjs
 ```
 
 Tests cover document validation and DC solves for every built-in experiment, wire-vertex marker round trips, and rejection of malformed structures and numeric parameters. They do not cover all AC / transient accuracy or browser interactions.

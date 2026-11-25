@@ -39,6 +39,7 @@ function parse(json){
       if(!Object.hasOwn(e.params,key)) e.params[key]=defaultValue;
       else if(typeof defaultValue==='number'&&!Number.isFinite(e.params[key])) fail();
     }
+    if(CL.analog.isType(e.type)&&!CL.analog.validParams(e.type,e.params)) fail();
     ids.add(e.id);
   }
   for(const w of c.wires){
@@ -63,6 +64,11 @@ function parse(json){
         if(typeof data.settings[key]!=='boolean') fail();
         settings[key]=data.settings[key];
       }
+    }
+    if(data.settings.acSweep!==undefined){
+      if(!data.settings.acSweep||!CL.spice.validSweep(data.settings.acSweep)) fail();
+      const {fmin,fmax,points}=data.settings.acSweep;
+      settings.acSweep={fmin,fmax,points};
     }
   }
   const exampleId=CL.examples?.list.find(ex=>ex.id===data.exampleId)?.id;

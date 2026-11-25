@@ -317,6 +317,8 @@ function paramSummary(el){
     case 'voltmeter': return '1 GΩ';
     case 'ammeter': return '≈0 Ω';
     case 'opamp': return 'A→∞';
+    case 'opampFinite': return 'GBW '+fmt(p.gbw,'Hz');
+    case 'bjt': case 'mosfet': case 'jfet': return CL.analog.modelName(el.type,p);
     case 'vccs': return fmt(p.g,'S');
     default: return '';
   }

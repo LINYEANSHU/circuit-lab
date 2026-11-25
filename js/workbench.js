@@ -58,6 +58,7 @@ function create(canvas, app){
 
   let frame=null, animatedDC=null, hasFlow=false;
   function currentOf(el, dc){
+    if (CL.analog.isType(el.type)) return 0;
     const i=dc.elemRes.get(el.id)?.i;
     return el.type!=='gnd'&&Number.isFinite(i)&&Math.abs(i)>1e-12? i : 0;
   }
@@ -309,7 +310,8 @@ function create(canvas, app){
   }
 
   function labelAnchor(el, c){
-    const local = (el.rot||0)%2===0 ? {x:0,y:-24} : {x:30,y:0};
+    const tall=TYPES[el.type].bh>=60;
+    const local = (el.rot||0)%2===0 ? {x:0,y:tall?-42:-24} : {x:tall?40:30,y:0};
     const lx0 = (el.rot===0)?local.x : (el.rot===1)? -local.y : (el.rot===2)? -local.x : local.y;
     const ly0 = (el.rot===0)?local.y : (el.rot===1)? local.x : (el.rot===2)? -local.y : -local.x;
     return w2s(el.x+lx0, el.y+ly0, c);

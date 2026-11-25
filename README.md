@@ -5,7 +5,7 @@
 </p>
 
 **搭建电路，改变器件参数，把工作点、波形和小信号等效联系起来。**
-Circuit Lab 用 MNA 数值求解直流、交流小信号和瞬态响应，提供 15 个可编辑实验、示波器与双语教学说明。
+Circuit Lab 用 MNA 数值求解直流、交流小信号和瞬态响应，提供 20 个可编辑实验、示波器与双语教学说明。
 
 **[下载 Windows 版（x64）](https://github.com/LINYEANSHU/circuit-lab/releases/download/windows-v1.0.0/circuit-lab-windows-x64.zip)** · [发行说明](https://github.com/LINYEANSHU/circuit-lab/releases/tag/windows-v1.0.0)
 
@@ -49,13 +49,20 @@ python -m http.server 8000 --bind 127.0.0.1
 - **编辑**：放置元件、引脚拉线、T 形连接、探针与 IN / OUT 标记、撤销重做。
 - **分析**：DC 工作点、I–V、AC 幅相与 Bode 图、瞬态、小信号等效和对比。
 - **测量**：四通道示波器、Vpp / 平均值 / RMS / 频率、双游标和 CSV 导出。
-- **器件**：RLC、电压 / 电流源、开关和仪表、理想运放、VCCS，以及 PN、理想、齐纳、肖特基、LED、光电和变容二极管。
+- **器件**：RLC、电压 / 电流源、开关和仪表、理想与非理想运放、VCCS、二极管，以及支持两种极性的 BJT、MOSFET 与 JFET。
 - **保存**：本地自动保存、命名存档、JSON 导入导出和原理图 PNG 导出。导入前检查结构、数值参数及探针引用。
 - **窄屏操作**：顶栏在电路、元件库和分析面板之间切换，分别使用完整可用宽度。
 
-## 十五个实验
+## 放大器分析与 SPICE 导出
 
-每个实验可继续编辑，并附有根据当前电路状态判定的挑战任务。
+1. 加载 BJT 共射极、MOSFET 共源极、JFET 共源极或非理想运放带宽示例。选中器件后可套用内置预设，也可逐个编辑模型参数。
+2. 打开「工作点」查看器件工作区、各引脚电压和电流、跨导和输出电阻。运放显示局部开环增益、主极点、输入电阻与输出电阻。
+3. 打开「频率响应」，选择输入和输出，设置扫频起止频率和每十倍频程点数。「小信号」可绘制等效原理图、展开线性支路，并从原电路对照。
+4. 从「工作点」导出 `.op` 网表，或从「频率响应」导出 `.ac` 网表。导出的 `.cir` 文件包含器件卡、模型、分析命令和 IN / OUT 节点注释。
+
+## 二十个实验
+
+所有实验均可编辑。带挑战任务的实验会根据当前电路判定是否达标。
 
 | 实验 | 观察重点 |
 | --- | --- |
@@ -68,6 +75,9 @@ python -m http.server 8000 --bind 127.0.0.1
 | 二极管或门 / 倍压整流 | 电源导通切换与电容充电 |
 | 开关与仪表 | 通断与测量 |
 | 反相 / 同相放大器 | 理想运放与反馈增益 |
+| RC 低通滤波器设计 | 通带、截止频率与阻带 |
+| BJT 共射极 / MOSFET 与 JFET 共源极 | 偏置、器件工作区、反相增益与寄生支路 |
+| 非理想运放增益带宽 | 闭环增益、有限带宽与输出限幅 |
 
 ## 操作速查
 
@@ -88,7 +98,7 @@ python -m http.server 8000 --bind 127.0.0.1
 
 DC 使用 Newton–Raphson 迭代，结合结电压限幅、gmin 与源步进；AC 在 DC 工作点处线性化，再解复数 MNA；瞬态采用 Backward Euler 隐式积分。温度参与二极管模型，理想运放用 nullor 约束表示。
 
-这是面向教学的小型模拟电路求解器。运放模型不包含供电轨饱和、带宽和转换速率，AC 小信号结果只描述工作点附近的线性响应。大规模或病态电路可能不收敛；元件寄生效应取决于所实现的模型。
+BJT 采用带厄利效应的双结模型。MOSFET 与 JFET 使用平方律沟道模型，寄生电容可编辑。非理想运放使用有限开环增益、一个主极点、输入输出电阻和相对参考地的输出限幅。AC 小信号描述工作点附近的线性响应。具体器件的厂商模型及额外寄生效应会改变外部 SPICE 的结果。
 
 浏览器本地存储受站点和浏览器环境限制；需要保留电路时请导出 JSON 文件。
 
@@ -97,6 +107,7 @@ DC 使用 Newton–Raphson 迭代，结合结电压限幅、gmin 与源步进；
 | 文件 | 职责 |
 | --- | --- |
 | [netlist.js](js/netlist.js) / [solver.js](js/solver.js) | 节点提取与数值求解 |
+| [analog.js](js/analog.js) / [spice.js](js/spice.js) | 有源器件模型、线性化支路与 SPICE 导出 |
 | [smallsig.js](js/smallsig.js) / [util.js](js/util.js) | 小信号等效、器件模型与参数 |
 | [workbench.js](js/workbench.js) / [scope.js](js/scope.js) | 原理图交互与示波器 |
 | [document.js](js/document.js) / [app.js](js/app.js) | 导入校验、状态与保存 |
@@ -106,7 +117,7 @@ CI 使用 Node.js 22。PowerShell 下执行语法检查与现有回归测试：
 
 ```powershell
 Get-ChildItem js -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE) { throw $_.FullName } }
-node --test test/document.test.cjs
+node --test test/*.test.cjs desktop/tests/bundle.test.cjs
 ```
 
 测试覆盖全部内置实验的文档验证与 DC 求解、导线顶点标记往返、无效结构和数值拒绝；未覆盖所有 AC / 瞬态精度或浏览器交互。
