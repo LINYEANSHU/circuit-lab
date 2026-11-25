@@ -7,19 +7,25 @@
 **搭建电路，改变器件参数，把工作点、波形和小信号等效联系起来。**
 Circuit Lab 用 MNA 数值求解直流、交流小信号和瞬态响应，提供 15 个可编辑实验、示波器与双语教学说明。
 
-![当前桌面界面：基本二极管电路、元件库和分析面板；状态栏显示直流收敛结果](assets/readme/current-desktop.png)
+**[下载 Windows 版（x64）](https://github.com/LINYEANSHU/circuit-lab/releases/download/windows-v1.0.0/circuit-lab-windows-x64.zip)** · [发行说明](https://github.com/LINYEANSHU/circuit-lab/releases/tag/windows-v1.0.0)
+
+解压 ZIP 后，双击应用文件夹中的 `Circuit Lab.exe`。如需移动应用，请保留整个文件夹。
+
+![Windows 桌面版的二极管直流偏置实验，原理图两侧为元件库和分析面板](assets/readme/windows-desktop.webp)
 
 <details>
-<summary>查看移动端界面</summary>
+<summary>查看浏览器桌面和移动端界面</summary>
+
+<img src="assets/readme/current-desktop.png" alt="当前桌面界面：基本二极管电路、元件库和分析面板；状态栏显示直流收敛结果">
 
 <img src="assets/readme/current-mobile.png" width="390" alt="移动端界面：二极管电路画布，顶部可切换电路、元件库和分析面板">
 
 </details>
 
 [![CI](https://github.com/LINYEANSHU/circuit-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/LINYEANSHU/circuit-lab/actions/workflows/ci.yml)
-[MIT](LICENSE) · 原生 JavaScript / Canvas · 无运行时依赖 · 中文 / English
+[MIT](LICENSE) · 原生 JavaScript / Canvas · 浏览器版无运行时依赖 · 中文 / English
 
-## 立即开始
+## 在浏览器运行
 
 下载或克隆仓库，直接打开 `index.html`；Windows 也可双击 `start.cmd`。如需 HTTP 访问，使用 Python 3：
 
@@ -105,10 +111,14 @@ node --test test/document.test.cjs
 
 测试覆盖全部内置实验的文档验证与 DC 求解、导线顶点标记往返、无效结构和数值拒绝；未覆盖所有 AC / 瞬态精度或浏览器交互。
 
+### 构建 Windows 桌面版
+
+在 Windows x64 上安装 Node.js 24 后，从仓库根目录运行 `node desktop/build.cjs` 构建桌面版。输出位于 `desktop/dist/`。
+
 ## 贡献者
 
 - [LINYEANSHU](https://github.com/LINYEANSHU)
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 LINYEANSHU。无第三方运行时库；实验围绕本科电路与电子学中的二极管、偏置、小信号、整流与理想运放主题设计。
+[MIT](LICENSE) © 2026 LINYEANSHU。浏览器版无第三方运行时库。实验围绕本科电路与电子学中的二极管、偏置、小信号、整流与理想运放主题设计。

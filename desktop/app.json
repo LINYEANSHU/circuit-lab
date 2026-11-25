@@ -1,0 +1,11 @@
+{
+  "id": "circuit-lab",
+  "name": "Circuit Lab 电路实验室",
+  "exe": "Circuit Lab",
+  "static": [
+    "index.html",
+    "css",
+    "js"
+  ],
+  "background": "#131e1a"
+}

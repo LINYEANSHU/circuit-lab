@@ -7,19 +7,25 @@
 **Build a circuit, change its parameters, and connect operating points to waveforms and small-signal equivalents.**
 Circuit Lab solves DC, AC small-signal and transient responses with MNA, alongside 15 editable experiments, an oscilloscope and bilingual teaching notes.
 
-![Current desktop interface: a basic diode circuit with the component library, analysis panel and converged DC status](assets/readme/current-desktop.png)
+**[Download for Windows (x64)](https://github.com/LINYEANSHU/circuit-lab/releases/download/windows-v1.0.0/circuit-lab-windows-x64.zip)** · [Release notes](https://github.com/LINYEANSHU/circuit-lab/releases/tag/windows-v1.0.0)
+
+Extract the ZIP and double-click `Circuit Lab.exe` inside the app folder. Keep the entire folder together when moving the app.
+
+![Windows app showing the diode DC bias experiment between the component library and analysis panel](assets/readme/windows-desktop.webp)
 
 <details>
-<summary>View the mobile interface</summary>
+<summary>View the desktop and mobile browser interfaces</summary>
+
+<img src="assets/readme/current-desktop.png" alt="Current desktop interface: a basic diode circuit with the component library, analysis panel and converged DC status">
 
 <img src="assets/readme/current-mobile.png" width="390" alt="Mobile diode-circuit canvas with separate circuit, component-library and analysis tabs">
 
 </details>
 
 [![CI](https://github.com/LINYEANSHU/circuit-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/LINYEANSHU/circuit-lab/actions/workflows/ci.yml)
-[MIT](LICENSE) · Vanilla JavaScript / Canvas · No runtime dependencies · English / 中文
+[MIT](LICENSE) · Vanilla JavaScript / Canvas · No browser runtime dependencies · English / 中文
 
-## Run it
+## Run in a browser
 
 Download or clone the repository and open `index.html` directly. On Windows, you can also double-click `start.cmd`. For HTTP access, use Python 3:
 
@@ -105,10 +111,14 @@ node --test test/document.test.cjs
 
 Tests cover document validation and DC solves for every built-in experiment, wire-vertex marker round trips, and rejection of malformed structures and numeric parameters. They do not cover all AC / transient accuracy or browser interactions.
 
+### Build the Windows app
+
+To build the desktop app, run `node desktop/build.cjs` from the repository root on Windows x64 with Node.js 24. The build output is in `desktop/dist/`.
+
 ## Contributors
 
 - [LINYEANSHU](https://github.com/LINYEANSHU)
 
 ## License
 
-[MIT](LICENSE) © 2026 LINYEANSHU. No third-party runtime libraries. Experiments follow undergraduate circuit topics: diodes, biasing, small-signal analysis, rectification and ideal op-amps.
+[MIT](LICENSE) © 2026 LINYEANSHU. The browser version has no third-party runtime libraries. Experiments follow undergraduate circuit topics: diodes, biasing, small-signal analysis, rectification and ideal op-amps.
