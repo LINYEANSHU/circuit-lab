@@ -70,16 +70,17 @@ module.exports = async ({ evaluate, send, wait, waitUntil }) => {
 
   try {
     const settle = () => evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))');
-    await send('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false });
+    for (const dpr of [1, 1.5, 1.25]) {
+      await send('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: dpr, mobile: false });
+      await waitUntil(() => evaluate(`(() => {
+        const canvas = document.getElementById('schematic');
+        const rect = canvas.getBoundingClientRect();
+        return innerWidth === 960 && Math.abs(devicePixelRatio - ${dpr}) < 0.00001 &&
+          canvas.width === Math.round(rect.width * devicePixelRatio) &&
+          canvas.height === Math.round(rect.height * devicePixelRatio);
+      })()`), `the static 960px canvas updates to ${dpr} DPR`, 5000);
+    }
     await settle();
-    await send('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1.5, mobile: false });
-    await settle();
-    assert.equal(await evaluate(`(() => {
-      const canvas = document.getElementById('schematic');
-      const rect = canvas.getBoundingClientRect();
-      return innerWidth === 960 && devicePixelRatio === 1.5 &&
-        canvas.width === Math.round(rect.width * 1.5) && canvas.height === Math.round(rect.height * 1.5);
-    })()`), true, 'The static 960px canvas also updates when only the device pixel ratio changes');
     const resized = await evaluate("document.getElementById('schematic').toDataURL()");
     await evaluate(`(() => {
       const canvas = document.getElementById('schematic');

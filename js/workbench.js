@@ -55,6 +55,14 @@ function create(canvas, app){
   if (window.ResizeObserver){
     new ResizeObserver(()=>{ resize(); invalidate(); }).observe(canvas.parentElement);
   }
+  // Chromium can change DPR after its last resize event, even on a static canvas.
+  // Check the scale without measuring layout or requesting frames while it is stable.
+  window.setInterval(()=>{
+    if (!document.hidden && (window.devicePixelRatio||1)!==surfaceDpr){
+      resize();
+      invalidate();
+    }
+  }, 500);
 
   let frame=null, animatedDC=null, hasFlow=false;
   function currentOf(el, dc){
