@@ -21,6 +21,7 @@ function setTab(tab){
   document.querySelectorAll('#anTabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
   app.state.activeTab=tab;
   build(tab, true);
+  if (app.updateLabStrip) app.updateLabStrip();
 }
 /* structural: 选择/结构变化 → 全部重建; 否则只刷新当前 tab */
 function refresh(structural){
@@ -215,6 +216,60 @@ BUILD.props=(body)=>{
       kvRow(T('节点'), st.net? st.net.nodeCount:'—');
   }
 };
+function sliderSpec(e, d){
+  const cur=e.params[d.k]??d.def;
+  const clampBounds=(lo,hi)=>[Math.max(d.min??-Infinity,lo), Math.min(d.max??Infinity,hi)];
+  const logRange=(loExp,hiExp)=>{
+    const minExp=Math.log10(Math.max(d.min||1e-18,1e-18));
+    const maxExp=Math.log10(Math.max(d.max||1e12,1e-18));
+    const cExp=cur>0?Math.log10(cur):loExp;
+    const lo=Math.max(minExp, Math.min(loExp, Math.floor(cExp)));
+    const hi=Math.min(maxExp, Math.max(hiExp, Math.ceil(cExp)));
+    return {mode:'log', min:lo, max:hi, step:0.01, val:clamp(cExp,lo,hi)};
+  };
+  if (d.k==='R' && e.type==='res') return logRange(0,7);
+  if (d.k==='C' && e.type==='cap') return logRange(-12,-2);
+  if (d.k==='L' && e.type==='ind') return logRange(-6,1);
+  if (d.k==='freq') return logRange(0,7);
+  if (d.k==='gbw' && e.type==='opampFinite') return logRange(3,8);
+  if (d.k==='dc'){
+    if (e.type==='idc'){
+      const span=Math.max(0.05, Math.abs(cur)*2);
+      const [lo,hi]=clampBounds(-span,span);
+      return {mode:'lin', min:lo, max:hi, step:+(span/200).toPrecision(2), val:clamp(cur,lo,hi)};
+    }
+    if (cur!==0 && Math.abs(cur)<=1.2){
+      const [lo,hi]=clampBounds(-3,3);
+      return {mode:'lin', min:lo, max:hi, step:0.005, val:clamp(cur,lo,hi)};
+    }
+    const span=Math.max(15, Math.ceil(Math.abs(cur)*1.5));
+    const [lo,hi]=clampBounds(-span,span);
+    return {mode:'lin', min:lo, max:hi, step:0.05, val:clamp(cur,lo,hi)};
+  }
+  if (d.k==='ac'){
+    if (e.type==='idc'){
+      const hi=Math.min(d.max??10, Math.max(0.05, cur*2));
+      return {mode:'lin', min:0, max:hi, step:+(hi/200).toPrecision(2), val:clamp(cur,0,hi)};
+    }
+    if (cur<=0.1) return {mode:'lin', min:0, max:1, step:0.005, val:clamp(cur,0,1)};
+    const hi=Math.min(d.max??1000, Math.max(12, Math.ceil(cur*2)));
+    return {mode:'lin', min:0, max:hi, step:0.05, val:clamp(cur,0,hi)};
+  }
+  if (d.k==='Iph'){
+    const hi=Math.min(d.max??1e-3, Math.max(1e-4, cur*2));
+    return {mode:'lin', min:0, max:hi, step:1e-6, val:clamp(cur,0,hi)};
+  }
+  if (d.k==='BV'){
+    const hi=Math.min(d.max??500, Math.max(24, Math.ceil(cur*1.5)));
+    return {mode:'lin', min:Math.max(d.min??0.5,1), max:hi, step:0.1, val:clamp(cur,1,hi)};
+  }
+  if (d.k==='phase') return {mode:'lin', min:d.min??-360, max:d.max??360, step:1, val:clamp(cur,-360,360)};
+  if (d.k==='n' || d.k==='m'){
+    const lo=d.min??0, hi=d.max??1;
+    return {mode:'lin', min:lo, max:hi, step:d.step??0.01, val:clamp(cur,lo,hi)};
+  }
+  return null;
+}
 function paramRowHTML(e,d,adv){
   if(d.k==='polarity'){
     return `<div class="param-row"><label for="pPolarity">${pick('极性','Polarity')}</label>
@@ -223,50 +278,83 @@ function paramRowHTML(e,d,adv){
   const fam=famOf(d.u);
   const u=bestUnit(e.params[d.k]??d.def, fam);
   const val=(e.params[d.k]??d.def)/u[1];
-  const isSlider = d.k==='n'||d.k==='m'||d.k==='phase';
-  let slider='';
-  if (isSlider){
-    const min=d.min??0, max=d.max??1, step=d.step??0.01;
-    slider=`<input type="range" data-range="${d.k}" min="${min}" max="${max}" step="${step}" value="${e.params[d.k]}">`;
-  }
+  const spec=sliderSpec(e,d);
   const english=d.k==='vt0'&&e.type==='jfet'?'Normalized pinch-off voltage':analogParamLabels[d.k];
   const pl = CL.analog.isType(e.type)&&LN()==='en' ? {main:english,sub:d.k} : CL.I18N.paramLabel(d);
   const suffix=d.u&&!UFAM[d.u]?d.u:'';
-  return `<div class="param-row" data-param="${d.k}">
+  const slider=spec
+    ? `<input type="range" class="param-slider" data-range="${d.k}" data-scale="${spec.mode}" min="${spec.min}" max="${spec.max}" step="${spec.step}" value="${spec.val}" aria-label="${esc(pl.main)}">`
+    : '';
+  return `<div class="param-row${spec?' has-slider':''}" data-param="${d.k}">
     <label for="model-${d.k}">${pl.main}<small>${pl.sub}</small></label>
-    ${slider}
     <input type="text" id="model-${d.k}" data-num="${d.k}" value="${Math.abs(val)<1e6? +val.toPrecision(5): val.toExponential(3)}">
     <select data-unit="${d.k}" aria-label="${pick('单位','Unit')}">${(UFAM[fam]||UFAM['']).map(x=>`<option value="${x[1]}"${x[0]===u[0]?' selected':''}>${x[0]||suffix}</option>`).join('')}</select>
+    ${slider}
   </div>`;
 }
 function bindParamRows(body, e){
   body.querySelector('#pPolarity')?.addEventListener('change',event=>app.paramChanged(e,'polarity',+event.target.value));
+  const defs=PARAM_DEFS[e.type]||[];
   body.querySelectorAll('[data-param]').forEach(row=>{
     const k=row.dataset.param;
+    const d=defs.find(p=>p.k===k);
+    const fam=d?famOf(d.u):'';
     const num=row.querySelector('[data-num]');
     const unit=row.querySelector('[data-unit]');
     const range=row.querySelector('[data-range]');
+    const syncSlider=(v)=>{
+      if (!range || !isFinite(v)) return;
+      if (range.dataset.scale==='log'){
+        if (v<=0) return;
+        const lv=Math.log10(v);
+        if (lv<+range.min) range.min=Math.floor(lv);
+        if (lv>+range.max) range.max=Math.ceil(lv);
+        range.value=lv;
+      } else {
+        if (v<+range.min) range.min=v;
+        if (v>+range.max) range.max=v;
+        range.value=v;
+      }
+    };
     const apply=()=>{
       const v=CL.util.parseVal(num.value)*Number(unit.value);
       if (CL.analog.isType(e.type)&&!CL.analog.validParams(e.type,{...e.params,[k]:v})){
-        const d=PARAM_DEFS[e.type].find(p=>p.k===k);
         num.value=+(e.params[k]/Number(unit.value)).toPrecision(5);
         num.focus();
-        const range=`${fmt(d.min,d.u)} … ${fmt(d.max,d.u)}`;
+        const bounds=`${fmt(d.min,d.u)} … ${fmt(d.max,d.u)}`;
         app.toast(k==='vlo'||k==='vhi'
           ?pick('检查输出上下限，最小间隔为 1 mV。','Check the output limits. Minimum separation is 1 mV.')
-          :pick(`请输入范围内的数值 ${range}`,`Enter a value within ${range}`),'err');
+          :pick(`请输入范围内的数值 ${bounds}`,`Enter a value within ${bounds}`),'err');
         return;
       }
-      if (isFinite(v)){ app.paramChanged(e, k, v); }
+      if (isFinite(v)){
+        app.paramChanged(e, k, v);
+        syncSlider(v);
+      }
     };
     num.addEventListener('change', apply);
     unit.addEventListener('change', apply);
-    if (range) range.addEventListener('input', ()=>{
-      const v=+range.value;
-      num.value=+v.toPrecision(4);
-      app.paramChanged(e, k, v);
-    });
+    if (range){
+      let dragUndoPushed=false;
+      const endDrag=()=>{ dragUndoPushed=false; };
+      range.addEventListener('change', endDrag);
+      range.addEventListener('pointerup', endDrag);
+      range.addEventListener('blur', endDrag);
+      range.addEventListener('input', ()=>{
+        let v = range.dataset.scale==='log' ? Number(Math.pow(10, +range.value).toPrecision(3)) : +range.value;
+        if (d){
+          if (d.min!==undefined) v=Math.max(d.min, v);
+          if (d.max!==undefined) v=Math.min(d.max, v);
+        }
+        const u=bestUnit(v, fam);
+        const optIdx=[...unit.options].findIndex(o=>Number(o.value)===u[1]);
+        if (optIdx>=0) unit.selectedIndex=optIdx;
+        const scaled=v/Number(unit.value);
+        num.value = Math.abs(scaled)<1e6 ? +scaled.toPrecision(4) : scaled.toExponential(2);
+        app.paramChanged(e, k, v, {skipUndo: dragUndoPushed});
+        dragUndoPushed=true;
+      });
+    }
   });
 }
 

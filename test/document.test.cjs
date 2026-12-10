@@ -85,3 +85,29 @@ test('RC filter challenge requires a working passband, cutoff, and stopband in t
   resistor.params.R=100000;
   assert.equal(check(),false);
 });
+test('share URL encoding round-trips circuits with Unicode names and rejects invalid payloads',()=>{
+  const built=CL.examples.list[0].build();
+  built.elements[0].name='主电源V1';
+  const circuit={elements:built.elements,wires:built.wires,probes:built.probes,ins:built.ins,outs:built.outs,rev:3};
+  const encoded=CL.documents.encodeShare({circuit,settings:{T:305,f0:2000,showNodeV:true},exampleId:'basic'});
+  assert.match(encoded,/^[A-Za-z0-9\-_]+$/);
+  const decodedJson=CL.documents.decodeShare(encoded);
+  const restored=CL.documents.parse(decodedJson);
+  assert.equal(restored.circuit.elements[0].name,'主电源V1');
+  assert.equal(restored.settings.showNodeV,true);
+  assert.equal(restored.exampleId,'basic');
+  for(const bad of ['','***','e30','invalid!@#']) assert.throws(()=>CL.documents.decodeShare(bad));
+});
+test('example numbering is unique and every built-in lab provides bilingual tasks',()=>{
+  const inv=CL.examples.list.find(ex=>ex.id==='invamp');
+  const noninv=CL.examples.list.find(ex=>ex.id==='noninvamp');
+  assert.ok(inv.name.startsWith('14 · '));
+  assert.ok(noninv.name.startsWith('15 · '));
+  for(const ex of CL.examples.list){
+    assert.ok(Array.isArray(ex.tasks)&&ex.tasks.length>0,ex.id);
+    for(const task of ex.tasks){
+      assert.equal(typeof task.check,'function',`${ex.id}.${task.id}`);
+      assert.ok(task.text&&task.textEn,`${ex.id}.${task.id} bilingual text`);
+    }
+  }
+});

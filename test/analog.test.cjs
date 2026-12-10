@@ -175,3 +175,38 @@ test('analog lab examples round-trip, have useful real gain, and emit SPICE anal
     assert.match(text,/\bAC 0\.0+\d/i,id);
   }
 });
+
+test('analog labs 17-20 tasks start incomplete and pass when circuit targets are met',()=>{
+  const evalTask=(ex,circuit,taskId)=>{
+    const net=CL.netlist.build(circuit);
+    const dc=CL.solver.solveDC(circuit,net,T);
+    assert.equal(dc.ok,true,`${ex.id}:${taskId}`);
+    const find=ref=>net.nodeOfTerm.get(`p:${ref.elemId}:${ref.pinIdx}`);
+    const st={
+      circuit,net,dc,
+      ss:CL.smallsig.linearize(circuit,net,dc,1000),
+      inNode:find(circuit.ins[0]),
+      outNode:find(circuit.outs[0]),
+    };
+    const task=ex.tasks.find(t=>t.id===taskId);
+    return task.check({st,dc,net});
+  };
+  const cases=[
+    ['bjt-amplifier','t1',c=>{ c.elements.find(e=>e.name==='R1').params.R=4700; }],
+    ['bjt-amplifier','t2',c=>{ c.elements.find(e=>e.name==='V1').params.dc=0.69; }],
+    ['mos-amplifier','t1',c=>{ c.elements.find(e=>e.name==='V1').params.dc=2.5; }],
+    ['mos-amplifier','t2',c=>{ c.elements.find(e=>e.name==='V1').params.dc=3.5; }],
+    ['jfet-amplifier','t1',c=>{ c.elements.find(e=>e.name==='V1').params.dc=-2.2; }],
+    ['jfet-amplifier','t2',c=>{ c.elements.find(e=>e.name==='V1').params.dc=-0.2; }],
+    ['opamp-bandwidth','t1',c=>{ c.elements.find(e=>e.name==='R2').params.R=19000; }],
+    ['opamp-bandwidth','t2',c=>{ c.elements.find(e=>e.name==='U1').params.gbw=5e6; }],
+  ];
+  for (const [id,taskId,mutate] of cases){
+    const ex=CL.examples.list.find(e=>e.id===id);
+    const b=ex.build();
+    const circuit={elements:b.elements,wires:b.wires,probes:b.probes,ins:b.ins,outs:b.outs};
+    assert.equal(evalTask(ex,circuit,taskId),false,`${id}.${taskId} should start false`);
+    mutate(circuit);
+    assert.equal(evalTask(ex,circuit,taskId),true,`${id}.${taskId} should pass after tuning`);
+  }
+});

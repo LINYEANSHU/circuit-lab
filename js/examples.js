@@ -532,9 +532,9 @@ const EXAMPLES = [
       {id:'t2', text:'让 LED 电流 ≥ 15 mA, 并从电流表读出它', hint:'R1 = 150 Ω 时约 20 mA; 留意功耗与亮度。'},
   ],
 },
-/* ───────────────────────── 11. 反相放大器 ───────────────────────── */
+/* ───────────────────────── 14. 反相放大器 ───────────────────────── */
 {
-  id:'invamp', name:'11 · 反相放大器 Inverting Amplifier',
+  id:'invamp', name:'14 · 反相放大器 Inverting Amplifier',
   desc:'理想运放的经典应用: 输入经 R1 进入反相端, Rf 跨接输出与反相端形成负反馈。虚短使反相端电位≈0 ("虚地"), 增益 A = −Rf/R1, 输出与输入反相。当前 Rf=10k, R1=1k → 增益 −10 (0.1V 输入 → 1V 反相输出)。试试改 Rf 或 R1, 在「瞬态」页看波形反相, 在小信号页看 |H| 是否始终等于 Rf/R1。',
   build(){
     const b=builder();
@@ -568,9 +568,9 @@ const EXAMPLES = [
     {id:'t2', text:'观察反相: 输出与输入相位差 ≈180° (|∠H| > 170°)', hint:'信号从反相端进入 → 输出倒相。负号就是"反相"的含义。'},
   ],
 },
-/* ───────────────────────── 12. 同相放大器 ───────────────────────── */
+/* ───────────────────────── 15. 同相放大器 ───────────────────────── */
 {
-  id:'noninvamp', name:'12 · 同相放大器 Non-Inverting Amplifier',
+  id:'noninvamp', name:'15 · 同相放大器 Non-Inverting Amplifier',
   desc:'输入直接进同相端, R1 从反相端接地, Rf 跨反相端与输出。虚短使 R1/Rf 分压器"复制"输入电压, 增益 A = 1 + Rf/R1 (恒为正, 输出与输入同相), 且输入阻抗≈∞ (信号源几乎不带负载)。当前 1+Rf/R1 = 11 (0.1V → 1.1V)。把输入的 DC 偏置设为 0.5V, 看输出 DC 是否等于 (1+Rf/R1)×0.5。',
   build(){
     const b=builder();
@@ -599,7 +599,7 @@ const EXAMPLES = [
     ],
   },
   tasks: [
-    {id:'t1', text:'把 Rf 改为 ≥20 kΩ, 验证 |H| = 1 + Rf/R1', hint:'虚短: V<sub>−</sub> 被分压器抬到 V<sub>+</sub> → 增益恒正。对比实验 11 的 −Rf/R1。'},
+    {id:'t1', text:'把 Rf 改为 ≥20 kΩ, 验证 |H| = 1 + Rf/R1', hint:'虚短: V<sub>−</sub> 被分压器抬到 V<sub>+</sub> → 增益恒正。对比实验 14 的 −Rf/R1。'},
     {id:'t2', text:'把输入 DC 偏置设为 0.5V, 输出 DC = (1+Rf/R1)×0.5 ±0.25V', hint:'同相放大器同样放大直流偏置 — 在「工作点」页核对输出电压。'},
   ],
 },
@@ -638,24 +638,72 @@ const EXAMPLES = [
   desc:'观察 NPN 的集电极电流、gₘ 与 rₒ，再扫频查看反相增益。小幅改变基极偏置，比较增益和输出摆幅。',
   descEn:'Read the NPN collector current, gₘ and rₒ at bias. Sweep the inverting gain and see how base bias changes gain and output headroom.',
   build:()=>transistorAmplifier('bjt',0.665,3300,0.001),
+  tasks:[
+    {id:'t1',
+     text:'保持 Q1 处于正向有源区，将中频小信号增益 |H(1 kHz)| 提高到 ≥ 240',
+     textEn:'Keep Q1 in forward-active mode and raise midband gain |H(1 kHz)| to ≥ 240',
+     hint:'增大集电极负载 R1（如 4.7 kΩ）或微调基极偏置 V1（如 0.675 V），在「小信号」页查看 |H| 与工作区。',
+     hintEn:'Increase collector load R1 (e.g. 4.7 kΩ) or nudge base bias V1 (e.g. 0.675 V); verify |H| and region on Small-Signal / DC Point.'},
+    {id:'t2',
+     text:'提高基极偏置使 Q1 进入饱和区（V_CE < 0.3 V），观察增益骤降至 < 20',
+     textEn:'Push Q1 into saturation (V_CE < 0.3 V) by raising base bias and watch gain collapse below 20',
+     hint:'将 V1 调至约 0.69 V 以上，观察集电极电压被压低且放大能力丧失。',
+     hintEn:'Raise V1 above ~0.69 V to see collector headroom collapse and small-signal gain drop sharply.'},
+  ],
 },
 {
   id:'mos-amplifier',name:'18 · MOSFET 共源极放大器',nameEn:'18 · MOSFET Common-Source Amplifier',
   desc:'比较饱和区和电阻区的小信号参数。提高栅极偏置，在工作点观察漏极电压和跨导。',
   descEn:'Compare small-signal parameters in saturation and in the ohmic region. Raise the gate bias and watch drain voltage and transconductance.',
   build:()=>transistorAmplifier('mosfet',2,3300,0.01),
+  tasks:[
+    {id:'t1',
+     text:'保持 M1 处于饱和区，提高栅极偏置或负载使 |H(1 kHz)| ≥ 8.5',
+     textEn:'Keep M1 in saturation and raise gate bias or load so |H(1 kHz)| ≥ 8.5',
+     hint:'把 V1 提高到约 2.5 V，过驱动电压增大使 gₘ 上升，同时注意别跌入电阻区。',
+     hintEn:'Raise V1 to ~2.5 V: larger overdrive increases gₘ while M1 remains saturated.'},
+    {id:'t2',
+     text:'继续提高栅极偏置使 M1 进入电阻区，并观察增益跌至 < 2',
+     textEn:'Raise gate bias further until M1 enters the ohmic region and gain drops below 2',
+     hint:'把 V1 调到约 3.5 V，V_DS 低于过驱动电压 V_GS − V_TH，管子退化为压控电阻。',
+     hintEn:'Raise V1 to ~3.5 V so V_DS falls below V_GS − V_TH and the FET acts like a resistor.'},
+  ],
 },
 {
   id:'jfet-amplifier',name:'19 · JFET 共源极放大器',nameEn:'19 · JFET Common-Source Amplifier',
   desc:'从 −1 V 栅源偏置出发，逐渐降低栅极偏置，观察漏极电流和增益趋近于零。',
   descEn:'Start at −1 V gate bias, then make it more negative to observe the drain current and gain approach zero.',
   build:()=>transistorAmplifier('jfet',-1,4700,0.01),
+  tasks:[
+    {id:'t1',
+     text:'降低栅极偏置使 J1 进入夹断截止区（I_D < 1 µA）',
+     textEn:'Make gate bias more negative until J1 reaches pinch-off cutoff (I_D < 1 µA)',
+     hint:'将 V1 降到夹断电压 V_TO = −2 V 以下（如 −2.2 V），漏极电流归零且漏极回到电源电压。',
+     hintEn:'Set V1 below pinch-off V_TO = −2 V (e.g. −2.2 V): drain current drops to zero and V_D rises to V_DD.'},
+    {id:'t2',
+     text:'把栅极偏置向 0 V 回调，在饱和区实现 I_D > 1.2 mA 且 |H(1 kHz)| ≥ 7',
+     textEn:'Move gate bias closer to 0 V to achieve I_D > 1.2 mA and |H(1 kHz)| ≥ 7 in saturation',
+     hint:'将 V1 调至约 −0.2 V 附近，沟道更宽，I_D 与跨导 gₘ 同步增大。',
+     hintEn:'Set V1 near −0.2 V: a wider channel increases both I_D and transconductance gₘ.'},
+  ],
 },
 {
   id:'opamp-bandwidth',name:'20 · 非理想运放增益带宽',nameEn:'20 · Nonideal Op-Amp Bandwidth',
   desc:'阻值比设定约 10 倍闭环增益。扫频观察约 100 kHz 的带宽，修改增益带宽积或调整反馈电阻进行对照。',
   descEn:'The feedback ratio sets a gain near 10. Sweep the response to see the roughly 100 kHz bandwidth, then vary the GBW or feedback resistor.',
   build:finiteFeedbackAmplifier,
+  tasks:[
+    {id:'t1',
+     text:'将闭环增益提高到 ≥ 18（如 R2 = 19 kΩ），观察 100 kHz 处衰减至低频增益的 60% 以下',
+     textEn:'Raise closed-loop gain to ≥ 18 (e.g. R2 = 19 kΩ) and observe gain at 100 kHz fall below 60% of low-frequency gain',
+     hint:'受固定 GBW = 1 MHz 限制，闭环增益翻倍会使 −3 dB 带宽减半（约 50 kHz）。在「频率响应」页扫频对照。',
+     hintEn:'With fixed GBW = 1 MHz, doubling closed-loop gain halves the −3 dB bandwidth (~50 kHz). Check the Bode plot.'},
+    {id:'t2',
+     text:'提高运放增益带宽积 GBW，使闭环增益 ≥ 8 且 200 kHz 处仍保持 ≥ 85% 的低频增益',
+     textEn:'Raise the op-amp GBW so closed-loop gain stays ≥ 8 and retains ≥ 85% of low-frequency gain at 200 kHz',
+     hint:'选中 U1，提高 GBW（如 5 MHz 或点击「较高 GBW」预设），在线性区下带宽随 GBW 成比例扩展。',
+     hintEn:'Select U1 and raise GBW (e.g. 5 MHz or the “Higher GBW” preset) to proportionally widen closed-loop bandwidth.'},
+  ],
 },
 ];
 
@@ -796,10 +844,77 @@ const CHECKS = {
       return pass>=0.98 && cutoff>=0.68 && cutoff<=0.74 && stop<=0.12;
     },
   },
+  'bjt-amplifier': {
+    t1: ({st}) => {
+      const q=st.circuit.elements.find(e=>e.type==='bjt');
+      const r=q && st.dc?.ok ? st.dc.elemRes.get(q.id) : null;
+      const h=st.ss ? CL.solver.solveTransfer(st.ss,st.inNode,st.outNode,1000) : null;
+      return r?.analog?.region==='active' && (h?.mag||0)>=240;
+    },
+    t2: ({st}) => {
+      const q=st.circuit.elements.find(e=>e.type==='bjt');
+      const r=q && st.dc?.ok ? st.dc.elemRes.get(q.id) : null;
+      const h=st.ss ? CL.solver.solveTransfer(st.ss,st.inNode,st.outNode,1000) : null;
+      return r?.analog?.region==='saturated' && Math.abs(r.v)<0.3 && (h?.mag??999)<20;
+    },
+  },
+  'mos-amplifier': {
+    t1: ({st}) => {
+      const m=st.circuit.elements.find(e=>e.type==='mosfet');
+      const r=m && st.dc?.ok ? st.dc.elemRes.get(m.id) : null;
+      const h=st.ss ? CL.solver.solveTransfer(st.ss,st.inNode,st.outNode,1000) : null;
+      return r?.analog?.region==='saturated' && (h?.mag||0)>=8.5;
+    },
+    t2: ({st}) => {
+      const m=st.circuit.elements.find(e=>e.type==='mosfet');
+      const r=m && st.dc?.ok ? st.dc.elemRes.get(m.id) : null;
+      const h=st.ss ? CL.solver.solveTransfer(st.ss,st.inNode,st.outNode,1000) : null;
+      return r?.analog?.region==='ohmic' && (h?.mag??999)<2;
+    },
+  },
+  'jfet-amplifier': {
+    t1: ({st}) => {
+      const j=st.circuit.elements.find(e=>e.type==='jfet');
+      const r=j && st.dc?.ok ? st.dc.elemRes.get(j.id) : null;
+      return r?.analog?.region==='cutoff' && Math.abs(r.i)<1e-6;
+    },
+    t2: ({st}) => {
+      const j=st.circuit.elements.find(e=>e.type==='jfet');
+      const r=j && st.dc?.ok ? st.dc.elemRes.get(j.id) : null;
+      const h=st.ss ? CL.solver.solveTransfer(st.ss,st.inNode,st.outNode,1000) : null;
+      return r?.analog?.region==='saturated' && Math.abs(r.i)>1.2e-3 && (h?.mag||0)>=7;
+    },
+  },
+  'opamp-bandwidth': {
+    t1: ({st}) => {
+      const u=st.circuit.elements.find(e=>e.type==='opampFinite');
+      const r=u && st.dc?.ok ? st.dc.elemRes.get(u.id) : null;
+      const low=st.ss ? CL.solver.solveTransfer(st.ss,st.inNode,st.outNode,1000)?.mag : 0;
+      const mid=st.ss ? CL.solver.solveTransfer(st.ss,st.inNode,st.outNode,100000)?.mag : 0;
+      return r?.analog?.region==='linear' && low>=18 && mid>0 && mid<=0.6*low;
+    },
+    t2: ({st}) => {
+      const u=st.circuit.elements.find(e=>e.type==='opampFinite');
+      const r=u && st.dc?.ok ? st.dc.elemRes.get(u.id) : null;
+      const low=st.ss ? CL.solver.solveTransfer(st.ss,st.inNode,st.outNode,1000)?.mag : 0;
+      const hi=st.ss ? CL.solver.solveTransfer(st.ss,st.inNode,st.outNode,200000)?.mag : 0;
+      return r?.analog?.region==='linear' && low>=8 && hi>=0.85*low;
+    },
+  },
 };
 for (const ex of EXAMPLES){
   const c=CHECKS[ex.id];
-  if (c && ex.tasks) for (const t of ex.tasks) t.check = c[t.id];
+  const enTasks=ex.en && ex.en.tasks;
+  if (ex.tasks){
+    for (const t of ex.tasks){
+      if (c) t.check = c[t.id];
+      const et = enTasks && enTasks.find(x=>x.id===t.id);
+      if (et){
+        if (!t.textEn) t.textEn = et.text;
+        if (!t.hintEn && et.hint) t.hintEn = et.hint;
+      }
+    }
+  }
 }
 
 CL.examples = { list: EXAMPLES };

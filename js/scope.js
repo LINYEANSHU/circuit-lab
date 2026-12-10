@@ -8,7 +8,7 @@ const T = CL.I18N.t;
 const CH_COLORS = ['#ffd166','#4dd0e1','#cf8df0','#3ddba6'];
 const CH_NAMES  = ['CH1','CH2','CH3','CH4'];
 let root=null, cv=null, ctx=null;
-let open=false, built=false;
+let open=false, built=false, frozen=false;
 let chs=[null,null,null,null];
 let periods=8, data=null, lastTraces=[];
 let debT=null;
@@ -26,6 +26,7 @@ function build(){
         <div class="rrow" style="margin:0;width:210px"><label style="width:auto">${T('周期数')}</label>
           <input type="range" id="scPeriods" min="4" max="16" step="1" value="${periods}">
           <span class="rval" id="scPeriodsV">${periods}</span></div>
+        <button class="btn" id="scHold" aria-pressed="false" title="${T('冻结当前波形，便于游标精确测量')}">${T('⏸ 冻结')}</button>
         <button class="btn" id="scClose" style="min-width:56px">${T('关闭')}</button>
       </div>
       <div class="scope-body">
@@ -36,12 +37,13 @@ function build(){
   document.body.appendChild(root);
   cv=root.querySelector('#scopeCv');
   ctx=cv.getContext('2d');
+  root.querySelector('#scHold').addEventListener('click', ()=>setHold(!frozen));
   root.querySelector('#scClose').addEventListener('click', close);
   root.addEventListener('pointerdown', e=>{ if (e.target===root) close(); });
   root.querySelector('#scPeriods').addEventListener('input', e=>{
     periods=+e.target.value;
     root.querySelector('#scPeriodsV').textContent=periods;
-    refresh();
+    if (!frozen) refresh();
   });
   /* 游标: 画布单击放置 / 拖拽微调 */
   cv.addEventListener('pointerdown', e=>{
@@ -93,7 +95,7 @@ function buildSide(){
     sel.value = chs[+sel.dataset.ch]||'';
     sel.addEventListener('change', ()=>{
       chs[+sel.dataset.ch]=sel.value||null;
-      refresh();
+      if (!frozen) refresh();
     });
   });
   side.querySelector('#scCurA').addEventListener('click', ()=>{ curTool = curTool==='A'? null:'A'; updateCurButtons(); });
@@ -124,6 +126,17 @@ function rebuildSide(){
   updateCursorReadout();
 }
 
+function setHold(flag){
+  frozen=!!flag;
+  const btn=root && root.querySelector('#scHold');
+  if (btn){
+    btn.classList.toggle('frozen', frozen);
+    btn.setAttribute('aria-pressed', String(frozen));
+    btn.textContent = frozen ? T('▶ 继续') : T('⏸ 冻结');
+  }
+  if (!frozen && open){ rebuildSide(); refresh(); }
+  else if (open) draw();
+}
 function isOpen(){ return open; }
 function toggle(){ open? close() : show(); }
 function show(){
@@ -139,14 +152,19 @@ function show(){
     chs[1]=nodes[1]?nodes[1].key:null;
     chs[2]=iTr?iTr.key:null;
   }
-  rebuildSide();
-  refresh();
+  if (!frozen){
+    rebuildSide();
+    refresh();
+  } else {
+    draw();
+  }
 }
 function close(){ open=false; root.classList.add('hidden'); }
 
 function scheduleRefresh(){
+  if (frozen) return;
   clearTimeout(debT);
-  debT=setTimeout(()=>{ if (open) { rebuildSide(); refresh(); } }, 260);
+  debT=setTimeout(()=>{ if (open && !frozen) { rebuildSide(); refresh(); } }, 260);
 }
 
 function refresh(){
@@ -263,6 +281,19 @@ function draw(){
   /* 时基 */
   ctx.font='10px Consolas,monospace'; ctx.fillStyle='#5c6e60'; ctx.textAlign='right'; ctx.textBaseline='bottom';
   ctx.fillText(fmt(data.tstop/DIVX,'s',2)+'/div', w-6, h-4);
+  if (frozen){
+    ctx.save();
+    const tag=T('HOLD · 已冻结');
+    ctx.font='600 10.5px Consolas,monospace';
+    const tw=ctx.measureText(tag).width+16;
+    ctx.fillStyle='rgba(255,209,102,.16)';
+    ctx.strokeStyle='#ffd166';
+    ctx.lineWidth=1;
+    ctx.beginPath(); ctx.roundRect(w-tw-8,6,tw,20,5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#ffd166'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(tag, w-tw/2-8, 16.5);
+    ctx.restore();
+  }
 }
 function msg(t){
   const {w,h}=fitCanvas();
@@ -398,5 +429,5 @@ function updateReadouts(){
   }
 }
 
-CL.scope = { isOpen, toggle, show, close, refresh, scheduleRefresh };
+CL.scope = { isOpen, toggle, show, close, refresh, scheduleRefresh, setHold, isFrozen:()=>frozen };
 })();

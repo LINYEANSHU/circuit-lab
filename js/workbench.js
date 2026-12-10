@@ -205,6 +205,22 @@ function create(canvas, app){
       const p=w2s(el.x,el.y,c);
       const errEl = st.dc && st.dc.errors && st.dc.errors.find(e=>e.elId===el.id);
 
+      /* LED 导通光晕 (随正向电流实时变化) */
+      if (!opt.ss && el.type==='led' && st.dc && st.dc.ok){
+        const dcv=st.dc.elemRes.get(el.id);
+        if (dcv && dcv.i>1e-4){
+          const b=clamp(dcv.i/0.02, 0, 1);
+          const phi=el.params.phi0||2.0;
+          const rgb = phi>=3.25 ? '235,245,255' : phi>=3.0 ? '80,175,255' : phi>=2.15 ? '65,235,140' : '255,90,75';
+          const rad=(18+22*b)*z;
+          const gr=ctx.createRadialGradient(p.x,p.y,2*z,p.x,p.y,rad);
+          gr.addColorStop(0,`rgba(${rgb},${(0.18+0.48*b).toFixed(2)})`);
+          gr.addColorStop(1,`rgba(${rgb},0)`);
+          ctx.fillStyle=gr;
+          ctx.beginPath(); ctx.arc(p.x,p.y,rad,0,Math.PI*2); ctx.fill();
+        }
+      }
+
       ctx.save();
       ctx.translate(p.x,p.y);
       ctx.rotate((el.rot||0)*Math.PI/2);
@@ -1063,7 +1079,8 @@ function create(canvas, app){
 
   /* ══════════ 键盘 ══════════ */
   window.addEventListener('keydown', e=>{
-    if (e.target && (e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')) return;
+    if (e.target && (e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA'||e.target.isContentEditable)) return;
+    if (e.altKey) return;
     if (e.ctrlKey||e.metaKey){
       if (e.key==='z'||e.key==='Z'){ e.preventDefault(); app.undo(); return; }
       if (e.key==='y'||e.key==='Y'){ e.preventDefault(); app.redo(); return; }
@@ -1076,10 +1093,23 @@ function create(canvas, app){
       case 'w': case 'W': setTool('wire'); break;
       case 'r': case 'R': rotateSelection(); break;
       case 'Delete': case 'Backspace': deleteSelection(); break;
-      case 'Escape': if (W.wire) cancelWire(); else if (W.armed){W.armed=null; app.setLibArmed(null);} else app.setSelection([]); invalidate(); break;
+      case 'Escape':
+        if (app.isShortcutsOpen && app.isShortcutsOpen()){ app.toggleShortcuts(false); }
+        else if (CL.scope && CL.scope.isOpen()){ CL.scope.close(); }
+        else if (W.wire) cancelWire();
+        else if (W.armed){ W.armed=null; app.setLibArmed(null); }
+        else app.setSelection([]);
+        invalidate();
+        break;
       case 'Enter': if (W.wire) finishWire(); break;
       case 'f': case 'F': app.fitView(); break;
       case 'g': case 'G': app.toggleGrid(); break;
+      case 'n': case 'N': app.toggleNodeV(); break;
+      case 'o': case 'O': if (CL.scope) CL.scope.toggle(); break;
+      case '1': app.setMode('circuit'); break;
+      case '2': app.setMode('ss'); break;
+      case '3': app.setMode('compare'); break;
+      case '?': e.preventDefault(); app.toggleShortcuts(); break;
       case '+': case '=': zoomBy(1.2); break;
       case '-': zoomBy(1/1.2); break;
     }

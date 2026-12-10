@@ -17,7 +17,7 @@ function readTasks(){
     const stored=JSON.parse(localStorage.getItem(LS_TASKS)||'{}');
     const entries=CL.examples.list.map(ex=>{
       const values=stored?.[ex.id];
-      return [ex.id, Array.isArray(values)? ex.tasks.filter(t=>values.includes(t.id)).map(t=>t.id) : []];
+      return [ex.id, Array.isArray(values)? (ex.tasks||[]).filter(t=>values.includes(t.id)).map(t=>t.id) : []];
     });
     return Object.fromEntries(entries);
   }catch(e){ return {}; }
@@ -27,7 +27,7 @@ const app = {
   state:{
     circuit:{elements:[], wires:[], probes:[], ins:[], outs:[], rev:0},
     mode:'circuit',
-    settings:{T:300.15, f0:1000, showGrid:true, showNodeV:false, animCurrent:true},
+    settings:{T:300.15, f0:1000, showGrid:true, showNodeV:true, animCurrent:true},
     net:null, dc:null, ss:null, ssDisplay:new Map(), acH:null, acSweep:null,
     linSource:null, inNode:null, outNode:null,
     activeTab:'props', cursor:null, exampleDesc:null,
@@ -161,6 +161,7 @@ app.checkTasks=function(){
     if (ex.tasks.every(t=>done.includes(t.id)))
       app.toast(T('<b>实验完成</b> — 「{name}」全部任务达成', {name: esc(exName(ex).split('·')[1]||exName(ex))}), 'ok');
     if (st.activeTab==='task') CL.panels.refresh(false);
+    app.updateLabStrip();
   }
 };
 app.recomputeSilent=function(){
@@ -203,8 +204,8 @@ function buildSSDisplay(){
 }
 
 /* ══════════ 参数/结构变更 ══════════ */
-app.paramChanged=function(e,k,v){
-  app.pushUndo();
+app.paramChanged=function(e,k,v,opts){
+  if (!opts || !opts.skipUndo) app.pushUndo();
   e.params[k]=v;
   app.touchCircuit();
   app.recompute();
@@ -297,7 +298,7 @@ function download(data,type,name){
 function buildLibrary(){
   const body=document.getElementById('libBody');
   const cats=[
-    {key:'basic', title:T('Basic 基础元件'), types:['res','cap','ind','vdc','vac','idc','gnd']},
+    {key:'basic', title:T('Basic 基础元件'), types:['res','cap','ind','vdc','vac','idc','gnd','sw','ammeter','voltmeter']},
     {key:'active', title:T('Active 有源器件'), types:['bjt','mosfet','jfet','opampFinite','opamp','vccs']},
     {key:'semi', title:T('Semiconductor 二极管'), types:['diode','ideal','zener','schottky','led','photo','varactor']},
   ];
@@ -511,7 +512,38 @@ function setActiveExample(ex){
   app.state.exampleDesc=ex?pick(ex.desc,ex.en?.desc||ex.descEn||ex.desc):null;
   const sel=document.getElementById('exampleSelect');
   sel.selectedIndex=ex? CL.examples.list.indexOf(ex) : -1;
+  app.updateLabStrip();
 }
+app.updateLabStrip=function(){
+  const badge=document.getElementById('taskBadge');
+  const strip=document.getElementById('labStrip');
+  const ex=CL.examples.list.find(e=>e.id===app.state.exampleId);
+  const tasks=ex && ex.tasks ? ex.tasks : [];
+  const done=ex ? (app.taskDone[ex.id]||[]) : [];
+  if (badge){
+    if (!tasks.length){
+      badge.classList.add('hidden');
+      badge.textContent='';
+    } else {
+      const all=done.length>=tasks.length;
+      badge.textContent=`${done.length}/${tasks.length}`;
+      badge.classList.toggle('done', all);
+      badge.classList.remove('hidden');
+    }
+  }
+  if (!strip) return;
+  if (!tasks.length || app.state.activeTab==='task'){
+    strip.classList.add('hidden');
+    return;
+  }
+  const next=tasks.find(t=>!done.includes(t.id));
+  const all=!next;
+  strip.classList.toggle('done', all);
+  strip.innerHTML=`<span class="ls-pill">${all?'✓ ':''}${done.length}/${tasks.length}</span>
+    <span class="ls-text">${all ? T('本实验全部任务已达成') : esc(taskText(next))}</span>
+    <span class="ls-go">${T('任务')} →</span>`;
+  strip.classList.remove('hidden');
+};
 function syncDisplaySettings(){
   for (const [id,key] of Object.entries(DISPLAY_SETTINGS)){
     const button=document.getElementById(id);
@@ -555,6 +587,89 @@ function toggleDisplaySetting(key){
   app.wb.invalidate();
 }
 app.toggleGrid=()=>toggleDisplaySetting('showGrid');
+app.toggleNodeV=()=>toggleDisplaySetting('showNodeV');
+
+/* ══════════ 分享链接 (#c=<base64url>) ══════════ */
+function copyText(text){
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    return navigator.clipboard.writeText(text).then(()=>true, ()=>false);
+  }
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    const ok=document.execCommand('copy');
+    ta.remove();
+    return Promise.resolve(ok);
+  }catch(e){ return Promise.resolve(false); }
+}
+app.shareCircuit=function(){
+  try{
+    const encoded=CL.documents.encodeShare(app.state);
+    location.hash='#c='+encoded;
+    const url=location.href;
+    copyText(url).then(copied=>{
+      app.toast(copied? T('分享链接已复制到剪贴板') : T('地址栏分享链接已更新，请复制网址'), copied?'ok':'info');
+    });
+  }catch(e){
+    app.toast(T('生成分享链接失败'), 'err');
+  }
+};
+
+/* ══════════ 快捷键帮助浮层 (?) ══════════ */
+let helpRoot=null;
+function buildHelpOverlay(){
+  helpRoot=document.createElement('div');
+  helpRoot.id='helpOverlay';
+  helpRoot.className='hidden';
+  helpRoot.setAttribute('role','dialog');
+  helpRoot.setAttribute('aria-modal','true');
+  const groups=[
+    {title:T('编辑与布线'), rows:[
+      ['V', T('选择 / 移动工具')],
+      ['W', T('绘制导线工具')],
+      ['R', T('旋转选中元件')],
+      ['Ctrl+C / Ctrl+V', T('复制 / 粘贴')],
+      ['Del / Backspace', T('删除选中对象')],
+      ['Ctrl+Z / Ctrl+Y', T('撤销 / 重做')],
+      ['Esc', T('取消布线 / 关闭浮窗')],
+    ]},
+    {title:T('视图与模式'), rows:[
+      ['1 / 2 / 3', T('电路 / 小信号 / 对比模式')],
+      ['F', T('适应视图')],
+      ['+ / −', T('放大 / 缩小')],
+      ['Alt + Drag', T('平移画布')],
+    ]},
+    {title:T('仪表与显示'), rows:[
+      ['O', T('打开 / 关闭示波器')],
+      ['N', T('显示 / 隐藏节点电压')],
+      ['G', T('显示 / 隐藏网格')],
+      ['?', T('打开 / 关闭快捷键帮助')],
+    ]},
+  ];
+  helpRoot.innerHTML=`
+    <div class="help-panel">
+      <div class="help-head">
+        <span class="scope-title">${T('Keyboard Shortcuts <span>快捷键一览</span>')}</span>
+        <button class="btn" id="helpClose" style="min-width:56px">${T('关闭')}</button>
+      </div>
+      <div class="help-grid">
+        ${groups.map(g=>`<div class="help-group">
+          <h5>${g.title}</h5>
+          ${g.rows.map(([k,desc])=>`<div class="help-row"><kbd>${esc(k)}</kbd><span>${desc}</span></div>`).join('')}
+        </div>`).join('')}
+      </div>
+    </div>`;
+  document.body.appendChild(helpRoot);
+  helpRoot.querySelector('#helpClose').addEventListener('click', ()=>app.toggleShortcuts(false));
+  helpRoot.addEventListener('pointerdown', e=>{ if (e.target===helpRoot) app.toggleShortcuts(false); });
+}
+app.isShortcutsOpen=()=>!!(helpRoot && !helpRoot.classList.contains('hidden'));
+app.toggleShortcuts=function(force){
+  if (!helpRoot) buildHelpOverlay();
+  const next = force===undefined ? helpRoot.classList.contains('hidden') : !!force;
+  helpRoot.classList.toggle('hidden', !next);
+};
 
 function bindSaveUI(){
   const btn=document.getElementById('btnSave');
@@ -626,6 +741,7 @@ function bindSaveUI(){
       return Array.isArray(list)?list.filter(s=>s&&typeof s.name==='string'&&typeof s.data==='string'):[];
     }catch(e){ return []; }
   }
+  document.getElementById('btnShare').addEventListener('click', app.shareCircuit);
   document.getElementById('btnExport').addEventListener('click', ()=>{
     download(serialize(),'application/json','circuit-lab.json');
     app.toast(T('已导出电路文件'),'ok');
@@ -691,7 +807,14 @@ function boot(){
   document.getElementById('btnPng').addEventListener('click', ()=>app.wb.exportPNG());
   for (const [id,key] of Object.entries(DISPLAY_SETTINGS))
     document.getElementById(id).addEventListener('click', ()=>toggleDisplaySetting(key));
+  document.getElementById('btnHelp').addEventListener('click', ()=>app.toggleShortcuts());
   document.getElementById('btnLang').addEventListener('click', ()=>{ flushAutosave(); CL.I18N.toggleLang(); });
+  const strip=document.getElementById('labStrip');
+  if (strip){
+    const openTasks=()=>CL.panels.setTab('task');
+    strip.addEventListener('click', openTasks);
+    strip.addEventListener('keydown', e=>{ if (e.key==='Enter'||e.key===' '){ e.preventDefault(); openTasks(); } });
+  }
   window.addEventListener('pagehide', flushAutosave);
   document.addEventListener('visibilitychange', ()=>{ if (document.hidden) flushAutosave(); });
   bindSaveUI();
@@ -718,13 +841,28 @@ function boot(){
 
   CL.panels.init(app);
 
-  /* 载入: 自动存档或示例 1 */
-  let saved=null;
-  try { saved=localStorage.getItem(LS_KEY); } catch(e) { /* Storage can be unavailable in private/file sessions. */ }
-  const restored=!!saved&&loadJSON(saved, true);
-  if (!restored) loadExample(0, true);
-  if (restored) app.toast(T('已恢复上次编辑的电路 — 可从示例下拉重新加载内置实验'));
+  /* 载入: 优先分享链接 #c=...，其次自动存档，最后示例 1 */
+  let loadedFromHash=false;
+  const hashMatch=(location.hash||'').match(/^#c=([A-Za-z0-9\-_=]+)$/);
+  if (hashMatch){
+    try{
+      const json=CL.documents.decodeShare(hashMatch[1]);
+      loadedFromHash=loadJSON(json, true);
+      if (loadedFromHash) app.toast(T('已从分享链接载入电路'), 'ok');
+    }catch(e){
+      app.toast(T('分享链接无效，已改用本地电路'), 'warn');
+    }
+  }
+  let restored=false;
+  if (!loadedFromHash){
+    let saved=null;
+    try { saved=localStorage.getItem(LS_KEY); } catch(e) { /* Storage can be unavailable in private/file sessions. */ }
+    restored=!!saved&&loadJSON(saved, true);
+    if (!restored) loadExample(0, true);
+    if (restored) app.toast(T('已恢复上次编辑的电路 — 可从示例下拉重新加载内置实验'));
+  }
   app.setMode('circuit');
+  app.updateLabStrip();
   document.querySelectorAll('#mobileViews button').forEach(button=>{
     button.addEventListener('click',()=>{
       document.body.dataset.mobilePanel=button.dataset.view;
