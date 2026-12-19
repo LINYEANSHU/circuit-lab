@@ -40,9 +40,13 @@ function build(){
   root.querySelector('#scHold').addEventListener('click', ()=>setHold(!frozen));
   root.querySelector('#scClose').addEventListener('click', close);
   root.addEventListener('pointerdown', e=>{ if (e.target===root) close(); });
-  root.querySelector('#scPeriods').addEventListener('input', e=>{
+  const slider=root.querySelector('#scPeriods');
+  slider.addEventListener('input', e=>{
+    root.querySelector('#scPeriodsV').textContent=e.target.value;
+  });
+  /* 拖动时只预览周期数，松手后再求解 4000 步。 */
+  slider.addEventListener('change', e=>{
     periods=+e.target.value;
-    root.querySelector('#scPeriodsV').textContent=periods;
     if (!frozen) refresh();
   });
   /* 游标: 画布单击放置 / 拖拽微调 */
@@ -87,10 +91,11 @@ function buildSide(){
       <button class="btn" id="scCurA" style="min-width:64px">${T('游标 A')}</button>
       <button class="btn" id="scCurB" style="min-width:64px">${T('游标 B')}</button>
       <button class="btn" id="scCurClr" style="min-width:52px">${T('清除')}</button>
+      <button class="btn" id="scCycle" disabled>${T('标出周期')}</button>
       <button class="btn" id="scCsv" style="min-width:70px">${T('导出 CSV')}</button>
     </div>
     <div id="scCurRead" style="font-size:11px;line-height:1.8;min-height:20px"></div>
-    <div class="note">${T('每通道独立 V/div (自动量程)。信号源频率取电路中最高者; 修改电路后波形自动重跑。')}</div>`;
+    <div class="note">${T('每通道独立量程 (V/div 或 A/div)。时基按最高信号源频率设置，修改电路后自动刷新。')}</div>`;
   side.querySelectorAll('[data-ch]').forEach(sel=>{
     sel.value = chs[+sel.dataset.ch]||'';
     sel.addEventListener('change', ()=>{
@@ -101,6 +106,11 @@ function buildSide(){
   side.querySelector('#scCurA').addEventListener('click', ()=>{ curTool = curTool==='A'? null:'A'; updateCurButtons(); });
   side.querySelector('#scCurB').addEventListener('click', ()=>{ curTool = curTool==='B'? null:'B'; updateCurButtons(); });
   side.querySelector('#scCurClr').addEventListener('click', ()=>{ curA=curB=null; curTool=null; updateCurButtons(); draw(); updateCursorReadout(); });
+  side.querySelector('#scCycle').addEventListener('click', ()=>{
+    if (!data?.cycle) return;
+    [curA,curB]=data.cycle;
+    curTool=null; updateCurButtons(); draw(); updateCursorReadout();
+  });
   side.querySelector('#scCsv').addEventListener('click', exportCsv);
   updateCursorReadout();
 }
@@ -128,6 +138,7 @@ function rebuildSide(){
 
 function setHold(flag){
   frozen=!!flag;
+  if (root) root.querySelectorAll('#scPeriods, [data-ch]').forEach(el=>{ el.disabled=frozen; });
   const btn=root && root.querySelector('#scHold');
   if (btn){
     btn.classList.toggle('frozen', frozen);
@@ -169,7 +180,9 @@ function scheduleRefresh(){
 
 function refresh(){
   const app=window.__app, st=app?app.state:null;
-  if (!st || !st.net || !st.dc || !st.dc.ok){ data=null; draw(); setFreq(null); return; }
+  if (!st || !st.net || !st.dc || !st.dc.ok){
+    data=null; draw(); setFreq(null); updateReadouts(); updateCursorReadout(); return;
+  }
   let fmax=0;
   for (const e of st.circuit.elements){
     if ((CL.util.isVSourceType(e.type)||e.type==='idc') && (e.params.ac||0)>0 && (e.params.freq||0)>fmax)
@@ -262,7 +275,7 @@ function draw(){
     ctx.shadowBlur=0;
     /* V/div 标注 (左上角, 随通道色) */
     ctx.font='10px Consolas,monospace'; ctx.fillStyle=ctx.strokeStyle; ctx.textAlign='left'; ctx.textBaseline='top';
-    ctx.fillText(`${CH_NAMES[chIdx]}  ${fmt(vdiv,'V',2)}/div`, 8+ci*118, 6);
+    ctx.fillText(`${CH_NAMES[chIdx]}  ${fmt(vdiv,chUnit(t),2)}/div`, 8+ci*118, 6);
   }
   ctx.restore();
   /* 双游标线 */
@@ -307,15 +320,19 @@ function stats(y){
   let mn=Infinity,mx=-Infinity,sum=0,sq=0;
   for (const v of y){ mn=Math.min(mn,v); mx=Math.max(mx,v); sum+=v; sq+=v*v; }
   const n=y.length;
-  /* 频率: 中位均值线上穿零点 */
-  const avg=sum/n; let zc=[];
-  for (let i=1;i<n;i++) if (y[i-1]<avg && y[i]>=avg) zc.push(i);
-  let f=0;
-  if (zc.length>2){
-    const t=data.tr.t;
-    f=(zc.length-1)/((t[zc[zc.length-1]]-t[zc[0]])||1);
+  /* 在线性插值后的上穿点读周期；忽略直流信号的浮点抖动。 */
+  const avg=sum/n, t=data.tr.t;
+  let first,prev,last,count=0;
+  if (mx-mn>1e-12*Math.max(1,Math.abs(avg))){
+    for (let i=1;i<n;i++) if (y[i-1]<avg && y[i]>=avg){
+      prev=last;
+      last=t[i-1]+(t[i]-t[i-1])*(avg-y[i-1])/(y[i]-y[i-1]);
+      if (count===0) first=last;
+      count++;
+    }
   }
-  return {vpp:mx-mn, avg, rms:Math.sqrt(sq/n), f};
+  const f=count>=2 && last>first ? (count-1)/(last-first) : 0;
+  return {vpp:mx-mn, avg, rms:Math.sqrt(sq/n), f, cycle:count>=2&&last>prev?[prev,last]:null};
 }
 
 /* ── 游标测量 ── */
@@ -411,20 +428,31 @@ function exportCsv(){
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 function updateReadouts(){
-  if (!data) return;
-  const {traces}=data;
+  const traces=data?.traces||[];
+  const cycleBtn=root.querySelector('#scCycle');
+  cycleBtn.disabled=true;
+  cycleBtn.textContent=T('标出周期');
+  cycleBtn.title=T('需要至少两次上穿平均值的波形');
+  root.querySelector('#scCsv').disabled=!data?.tr.t.length;
   for (let i=0;i<4;i++){
     const el=root.querySelector('#scRead'+i);
     if (!el) continue;
     const key=chs[i];
     const t=key? traces.find(x=>x.key===key):null;
-    if (!t){ el.innerHTML=`<span class="dim">${T('关闭通道')}</span>`; continue; }
+    if (!t){ el.textContent=key?'—':T('关闭通道'); continue; }
     const s=stats(data.tr.traces.get(t.key));
-    const fmean = v => Math.abs(v)<1e-9? '≈0' : fmt(v,t.type==='node'?'V':'A',3);
+    if (s?.cycle && !data.cycle){
+      data.cycle=s.cycle;
+      cycleBtn.disabled=false;
+      cycleBtn.textContent=CH_NAMES[i]+' · '+T('标出周期');
+      cycleBtn.title=T('将游标 A 和 B 放在最后两次上穿平均值的位置');
+    }
+    const unit=chUnit(t);
+    const fmean = v => Math.abs(v)<1e-9? '≈0' : fmt(v,unit,3);
     el.innerHTML = s? `
-      <span>Vpp <b>${fmt(s.vpp,t.type==='node'?'V':'A',3)}</b></span>
+      <span>${unit==='A'?'Ipp':'Vpp'} <b>${fmt(s.vpp,unit,3)}</b></span>
       <span>${T('平均值')} <b>${fmean(s.avg)}</b></span>
-      <span>${T('有效值')} <b>${fmt(s.rms,t.type==='node'?'V':'A',3)}</b></span>
+      <span>${T('有效值')} <b>${fmt(s.rms,unit,3)}</b></span>
       <span>${T('频率')} <b>${s.f? fmt(s.f,'Hz',3):'—'}</b></span>` : '—';
   }
 }

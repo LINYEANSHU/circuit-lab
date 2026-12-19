@@ -7,7 +7,11 @@ const T = CL.I18N.t, TN = CL.I18N.typeName, pick = CL.I18N.pick;
 const taskText = tk => pick(tk.text, tk.textEn);
 const exName = ex => pick(ex.name, ex.en?.name||ex.nameEn||ex.name);
 
-const LS_KEY='circuitLab.autosave.v1';
+// Direct experiment links have their own workspaces. Opening one must not
+// overwrite the circuit last edited at the default address.
+const labId=new URLSearchParams(window.location.search).get('lab');
+const labIndex=CL.examples.list.findIndex(ex=>ex.id===labId);
+const LS_KEY='circuitLab.autosave.v1'+(labIndex<0?'':'.'+labId);
 const LS_SAVES='circuitLab.saves.v1';
 const LS_TASKS='circuitLab.tasks.v1';
 const DISPLAY_SETTINGS={tglGrid:'showGrid',tglNodeV:'showNodeV',tglCurAnim:'animCurrent'};
@@ -858,7 +862,7 @@ function boot(){
     let saved=null;
     try { saved=localStorage.getItem(LS_KEY); } catch(e) { /* Storage can be unavailable in private/file sessions. */ }
     restored=!!saved&&loadJSON(saved, true);
-    if (!restored) loadExample(0, true);
+    if (!restored) loadExample(labIndex<0 ? 0 : labIndex, true);
     if (restored) app.toast(T('已恢复上次编辑的电路 — 可从示例下拉重新加载内置实验'));
   }
   app.setMode('circuit');

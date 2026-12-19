@@ -1,40 +1,31 @@
-<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
+**English** · [简体中文](README.zh-CN.md) · [MIT](LICENSE) · [CI](https://github.com/LINYEANSHU/circuit-lab/actions/workflows/ci.yml)
 
-<p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="Circuit Lab: a browser analog-circuit laboratory with an inverting-amplifier schematic and its gain relationship">
-</p>
+[![Circuit Lab • A 400 Hz sine wave before and after an RC filter](assets/readme/hero.svg)](https://linyeanshu.github.io/circuit-lab/?lab=rc-filter)
 
-<p align="center">
-  <a href="https://linyeanshu.github.io/circuit-lab/"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20Live%20Demo-GitHub%20Pages-0ea5e9?style=for-the-badge" alt="Launch Circuit Lab Live Demo"></a>
-</p>
+**[Open Circuit Lab](https://linyeanshu.github.io/circuit-lab/)**　 [03 Rectifier](https://linyeanshu.github.io/circuit-lab/?lab=hwr) · [08 LED](https://linyeanshu.github.io/circuit-lab/?lab=led) · [16 RC filter](https://linyeanshu.github.io/circuit-lab/?lab=rc-filter) · [20 Op-amp](https://linyeanshu.github.io/circuit-lab/?lab=opamp-bandwidth)
 
-> **Try it instantly in your browser (zero install):** [https://linyeanshu.github.io/circuit-lab/](https://linyeanshu.github.io/circuit-lab/)
+## Can you cut the amplitude without changing the pitch?
 
+Start with **16 · RC Low-Pass Filter Design**. The source is set to 400 Hz. You get one resistor and one capacitor.
 
-**Build a circuit, change its parameters, and connect operating points to waveforms and small-signal equivalents.**
-Circuit Lab solves DC, AC small-signal and transient responses with MNA, alongside 20 editable experiments, an oscilloscope and bilingual teaching notes.
+1. Keep C1 at 100 nF. Double-click R1 and increase it from 1 kΩ to 4 kΩ.
+2. Run a sweep under **Frequency**. The gain should be about 0.705 at 400 Hz. Check all three targets under **Challenges**.
+3. In the oscilloscope, select **Mark cycle**. The cursors span 2.5 ms. The output lags the input, yet they repeat together.
 
-**[Download for Windows (x64)](https://github.com/LINYEANSHU/circuit-lab/releases/download/windows-v1.0.0/circuit-lab-windows-x64.zip)** · [Release notes](https://github.com/LINYEANSHU/circuit-lab/releases/tag/windows-v1.0.0)
+Try doubling the resistance again. Predict what happens to the cutoff before running the next sweep.
 
-Extract the ZIP and double-click `Circuit Lab.exe` inside the app folder. Keep the entire folder together when moving the app.
+![Circuit editor with component library and DC analysis](assets/readme/windows-desktop.webp)
 
-![Windows app showing the diode DC bias experiment between the component library and analysis panel](assets/readme/windows-desktop.webp)
+## Start a workbench
+
+The browser edition runs offline. Open `index.html` directly, or use `start.cmd` on Windows. No packages or account required. A direct experiment link has its own autosave, separate from your main workbench. Export a JSON file for a portable copy.
+
+[Windows x64 v1.0.0](https://github.com/LINYEANSHU/circuit-lab/releases/download/windows-v1.0.0/circuit-lab-windows-x64.zip) · Extract the entire ZIP and launch `Circuit Lab.exe`. Use the current source for **Mark cycle** and isolated experiment links.
 
 <details>
-<summary>View the desktop and mobile browser interfaces</summary>
+<summary>Mobile controls and local server setup</summary>
 
-<img src="assets/readme/current-desktop.png" alt="Current desktop interface: a basic diode circuit with the component library, analysis panel and converged DC status">
-
-<img src="assets/readme/current-mobile.png" width="390" alt="Mobile diode-circuit canvas with separate circuit, component-library and analysis tabs">
-
-</details>
-
-[![CI](https://github.com/LINYEANSHU/circuit-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/LINYEANSHU/circuit-lab/actions/workflows/ci.yml)
-[MIT](LICENSE) · Vanilla JavaScript / Canvas · No browser runtime dependencies · English / 中文
-
-## Run in a browser
-
-Download or clone the repository and open `index.html` directly. On Windows, you can also double-click `start.cmd`. For HTTP access, use Python 3:
+<img src="assets/readme/current-mobile.png" width="340" alt="Circuit, library and analysis tabs">
 
 ```bash
 git clone https://github.com/LINYEANSHU/circuit-lab.git
@@ -44,12 +35,7 @@ python -m http.server 8000 --bind 127.0.0.1
 
 Open **http://127.0.0.1:8000**. Try a modern Chrome, Edge or Firefox. No build step or runtime downloads are needed.
 
-### Your first observations
-
-1. Load **Basic Diode Circuit** and inspect its operating point and diode I–V curve in the analysis panel.
-2. Select the resistor or diode, change a parameter in Props, and observe the current and node voltages.
-3. Load **Half-Wave Rectifier** and open the oscilloscope to compare input and output; use the two cursors to measure a time difference.
-4. Switch to small-signal or comparison mode to compare a linearized circuit with the nonlinear response.
+</details>
 
 ## From schematic to measurements
 
@@ -128,6 +114,8 @@ node --test test/*.test.cjs desktop/tests/bundle.test.cjs
 ```
 
 Tests cover document validation and DC solves for every built-in experiment, wire-vertex marker round trips, and rejection of malformed structures and numeric parameters. They do not cover all AC / transient accuracy or browser interactions.
+
+For linear circuits the transient solver reuses one matrix factorization across fixed time steps. To compare 4,000-step runs against the previous solver, use a clone with revision `352c118` and run `node test/transient-bench.cjs 352c118`. Nonlinear devices retain their iterative solve.
 
 ### Build the Windows app
 

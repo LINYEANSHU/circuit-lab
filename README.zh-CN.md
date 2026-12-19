@@ -1,40 +1,31 @@
-<p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
+[English](README.md) · **简体中文** · [MIT](LICENSE) · [CI](https://github.com/LINYEANSHU/circuit-lab/actions/workflows/ci.yml)
 
-<p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="Circuit Lab：浏览器模拟电路实验室，以反相放大器展示原理图与增益的关系">
-</p>
+[![电路实验室，400 Hz 正弦波通过 RC 低通滤波器前后的波形](assets/readme/hero.svg)](https://linyeanshu.github.io/circuit-lab/?lab=rc-filter)
 
-<p align="center">
-  <a href="https://linyeanshu.github.io/circuit-lab/"><img src="https://img.shields.io/badge/%E2%96%B6%20%E5%9C%A8%E7%BA%BF%E4%BD%93%E9%AA%8C-Live%20Demo-0ea5e9?style=for-the-badge" alt="在线打开 Circuit Lab"></a>
-</p>
+**[打开电路实验室](https://linyeanshu.github.io/circuit-lab/)**　 [03 半波整流](https://linyeanshu.github.io/circuit-lab/?lab=hwr) · [08 LED 限流](https://linyeanshu.github.io/circuit-lab/?lab=led) · [16 RC 低通](https://linyeanshu.github.io/circuit-lab/?lab=rc-filter) · [20 运放带宽](https://linyeanshu.github.io/circuit-lab/?lab=opamp-bandwidth)
 
-> **浏览器即点即玩（无需安装）：** [https://linyeanshu.github.io/circuit-lab/](https://linyeanshu.github.io/circuit-lab/)
+## 能让声音变轻，又不改变音高吗？
 
+打开 **16 · RC 低通滤波器设计**。信号源已经设为 400 Hz，手边只有一只电阻和一只电容。
 
-**搭建电路，改变器件参数，把工作点、波形和小信号等效联系起来。**
-Circuit Lab 用 MNA 数值求解直流、交流小信号和瞬态响应，提供 20 个可编辑实验、示波器与双语教学说明。
+1. 保持 C1 为 100 nF。双击 R1，把阻值从 1 kΩ 调到 4 kΩ。
+2. 在「频率响应」里扫频。400 Hz 处的增益应约为 0.705，再打开「任务」检查三个频点是否都达标。
+3. 打开示波器，点击「标出周期」。两条游标相距 2.5 ms。输出波形落后于输入，但两者每隔同样的时间重复一次。
 
-**[下载 Windows 版（x64）](https://github.com/LINYEANSHU/circuit-lab/releases/download/windows-v1.0.0/circuit-lab-windows-x64.zip)** · [发行说明](https://github.com/LINYEANSHU/circuit-lab/releases/tag/windows-v1.0.0)
+把电阻再增大一倍。先猜猜截止频率会往哪边移动，再扫一次频。
 
-解压 ZIP 后，双击应用文件夹中的 `Circuit Lab.exe`。如需移动应用，请保留整个文件夹。
+![左侧的元件库、中间的原理图和右侧的直流分析结果](assets/readme/windows-desktop.webp)
 
-![Windows 桌面版的二极管直流偏置实验，原理图两侧为元件库和分析面板](assets/readme/windows-desktop.webp)
+## 打开工作台
+
+下载源码后双击 `index.html` 即可离线使用。Windows 也可运行 `start.cmd`。无需安装依赖或注册账号。上方每个实验直达链接都有单独的自动存档，不会覆盖主页工作台。需要跨设备保留时请导出 JSON。
+
+[Windows x64 便携版 v1.0.0](https://github.com/LINYEANSHU/circuit-lab/releases/download/windows-v1.0.0/circuit-lab-windows-x64.zip) · 完整解压后运行 `Circuit Lab.exe`。体验「标出周期」和独立实验链接请使用当前源码。
 
 <details>
-<summary>查看浏览器桌面和移动端界面</summary>
+<summary>手机界面与本地服务器启动方法</summary>
 
-<img src="assets/readme/current-desktop.png" alt="当前桌面界面：基本二极管电路、元件库和分析面板；状态栏显示直流收敛结果">
-
-<img src="assets/readme/current-mobile.png" width="390" alt="移动端界面：二极管电路画布，顶部可切换电路、元件库和分析面板">
-
-</details>
-
-[![CI](https://github.com/LINYEANSHU/circuit-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/LINYEANSHU/circuit-lab/actions/workflows/ci.yml)
-[MIT](LICENSE) · 原生 JavaScript / Canvas · 浏览器版无运行时依赖 · 中文 / English
-
-## 在浏览器运行
-
-下载或克隆仓库，直接打开 `index.html`；Windows 也可双击 `start.cmd`。如需 HTTP 访问，使用 Python 3：
+<img src="assets/readme/current-mobile.png" width="340" alt="电路、元件库和分析页签">
 
 ```bash
 git clone https://github.com/LINYEANSHU/circuit-lab.git
@@ -44,12 +35,7 @@ python -m http.server 8000 --bind 127.0.0.1
 
 打开 **http://127.0.0.1:8000**。现代 Chrome、Edge 或 Firefox 均可尝试，无需构建或下载运行时资源。
 
-### 第一次观察
-
-1. 加载「基本二极管电路」，在分析面板查看工作点和二极管 I–V 曲线。
-2. 点击电阻或二极管，在属性页调整参数，观察电流和节点电压变化。
-3. 加载「半波整流」，打开示波器查看输入与输出，使用双游标测量时间差。
-4. 切换小信号或对比模式，比较线性化电路与真实非线性响应。
+</details>
 
 ## 从原理图到可测量结果
 
@@ -128,6 +114,8 @@ node --test test/*.test.cjs desktop/tests/bundle.test.cjs
 ```
 
 测试覆盖全部内置实验的文档验证与 DC 求解、导线顶点标记往返、无效结构和数值拒绝；未覆盖所有 AC / 瞬态精度或浏览器交互。
+
+固定步长的线性瞬态分析只需分解一次矩阵。使用包含 `352c118` 的 Git 仓库运行 `node test/transient-bench.cjs 352c118`，可与旧版对比 4000 步求解耗时。非线性器件仍使用迭代求解。
 
 ### 构建 Windows 桌面版
 

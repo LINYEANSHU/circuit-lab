@@ -128,6 +128,29 @@ test('active transient initialization uses the converged instantaneous bias',()=
   near(result.traces.get('out').at(-1),1/1.1+0.5/1.1/1.01,0.004);
 });
 
+test('linear transient follows the RLC recurrence with two changing sources and a new time base',()=>{
+  const f=fixture([
+    ['vac',[1,0],{dc:0,ac:2,freq:400}], ['res',[1,2],{R:1000}],
+    ['cap',[2,0],{C:1e-7}], ['ind',[2,0],{L:0.1}],
+    ['idc',[0,2],{dc:0,ac:0.0003,freq:250}],
+  ]);
+  const traces=[{key:'out',type:'node',ref:2},{key:'iL',type:'elem',ref:'e3',sub:'i'}];
+  for (const steps of [97,600]){
+    const result=CL.solver.runTransient(f.circuit,f.net,f.dc(),T,{steps,tstop:0.01,traces});
+    assert.ok(result.ok);
+    assert.equal(result.t.length,steps+1);
+    const gc=1e-7/result.dt, gl=result.dt/0.1;
+    let v=0, il=0;
+    for (const [i,t] of result.t.entries()){
+      const input=0.002*Math.sin(2*Math.PI*400*t)+0.0003*Math.sin(2*Math.PI*250*t);
+      v=(input+gc*v-il)/(0.001+gc+gl+1e-13);
+      il+=gl*v;
+      near(result.traces.get('out')[i],v,1e-11);
+      near(result.traces.get('iL')[i],il,1e-13);
+    }
+  }
+});
+
 test('sweep keeps a narrow interval and omits failed or absent input voltage',()=>{
   const source={kind:'V',a:1,b:0,vRe:1,vIm:0};
   const divider=[source,{kind:'R',a:1,b:2,g:0.001},{kind:'R',a:2,b:0,g:0.001}];

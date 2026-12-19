@@ -1,132 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg"
-     width="1200" height="360" viewBox="0 0 1200 360"
-     role="img" aria-labelledby="heroTitle heroDesc">
-  <title id="heroTitle">Circuit Lab — interactive electronics circuit lab in the browser</title>
-  <desc id="heroDesc">Project banner: the Circuit Lab name beside an inverting-amplifier schematic drawn in the app's own visual language, with virtual-short badge and gain formula.</desc>
-
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title desc">
+  <title id="title">Circuit Lab • RC low-pass at 400 Hz</title>
+  <desc id="desc">A 4 kΩ resistor feeds a 100 nF capacitor. The filtered sine is smaller and lags the input. Two cursors are one period apart.</desc>
   <defs>
-    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-      <circle cx="1" cy="1" r="1" fill="#16202c"/>
+    <pattern id="grid" width="32" height="32" x="634" y="209" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" stroke="#223548" fill="none" stroke-width="2"/>
     </pattern>
   </defs>
-
-  <!-- background -->
-  <rect width="1200" height="360" rx="20" fill="#070b0e"/>
-  <rect x="1.5" y="1.5" width="1197" height="357" rx="19" fill="none" stroke="#141d28" stroke-width="1.5"/>
-
-  <!-- ══════════ left: title block ══════════ -->
-  <!-- logo mark (from the app toolbar) -->
-  <g transform="translate(64 48) scale(1.5)" fill="none" stroke="#3ddba6" stroke-width="1.7" stroke-linecap="round">
-    <circle cx="6" cy="12" r="3"/>
-    <path d="M9 12h6"/>
-    <path d="M15 7v10"/>
-    <path d="M20 7v10"/>
-    <path d="M15 12h5"/>
+  <rect width="1200" height="390" fill="#101c2b" rx="22"/>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#f5f4ed">
+    <text x="54" y="64" font-size="22" font-weight="600" letter-spacing="3" fill="#8dceff">EXPERIMENT 16 / 20</text>
+    <text x="50" y="152" font-size="86" font-weight="750" letter-spacing="-3">Circuit Lab</text>
+    <g font-family="Consolas, monospace" font-size="24">
+      <g stroke="#c9d9ea" stroke-width="4" stroke-linejoin="round" fill="none">
+        <path d="M100 255H176l10 -12 17 24 17 -24 17 24 17 -24 17 24 11 -12H474M368 255V289M342 289H394M342 301H394M368 301V329M348 329H388M354 337H382M361 345H375"/>
+        <circle cx="368" cy="255" r="5" fill="#c9d9ea"/>
+      </g>
+      <circle cx="100" cy="255" r="8" fill="#6cead4"/>
+      <circle cx="474" cy="255" r="8" fill="#ffb464"/>
+      <text x="85" y="224" fill="#6cead4">IN</text><text x="192" y="224">4 kΩ</text>
+      <text x="454" y="224" fill="#ffb464">OUT</text><text x="212" y="305">100 nF</text>
+      <rect x="599" y="93" width="580" height="230" fill="url(#grid)"/>
+      <path d="M605 209H1176" stroke="#7192a2" stroke-dasharray="6 6" stroke-width="2"/>
+      <g fill="none" stroke-width="4" stroke-linejoin="round">
+        <path d="M634.0 209.0 L635.6 205.5 L637.2 202.1 L638.8 198.7 L640.4 195.2 L642.0 191.8 L643.6 188.5 L645.2 185.1 L646.8 181.8 L648.4 178.5 L650.0 175.3 L651.6 172.2 L653.2 169.0 L654.8 166.0 L656.4 163.0 L658.0 160.1 L659.6 157.3 L661.2 154.5 L662.8 151.8 L664.4 149.3 L666.0 146.8 L667.6 144.4 L669.2 142.1 L670.8 139.9 L672.4 137.8 L674.0 135.8 L675.6 134.0 L677.2 132.2 L678.8 130.6 L680.4 129.1 L682.0 127.7 L683.6 126.4 L685.2 125.3 L686.8 124.3 L688.4 123.4 L690.0 122.7 L691.6 122.1 L693.2 121.6 L694.8 121.3 L696.4 121.1 L698.0 121.0 L699.6 121.1 L701.2 121.3 L702.8 121.6 L704.4 122.1 L706.0 122.7 L707.6 123.4 L709.2 124.3 L710.8 125.3 L712.4 126.4 L714.0 127.7 L715.6 129.1 L717.2 130.6 L718.8 132.2 L720.4 134.0 L722.0 135.8 L723.6 137.8 L725.2 139.9 L726.8 142.1 L728.4 144.4 L730.0 146.8 L731.6 149.3 L733.2 151.8 L734.8 154.5 L736.4 157.3 L738.0 160.1 L739.6 163.0 L741.2 166.0 L742.8 169.0 L744.4 172.2 L746.0 175.3 L747.6 178.5 L749.2 181.8 L750.8 185.1 L752.4 188.5 L754.0 191.8 L755.6 195.2 L757.2 198.7 L758.8 202.1 L760.4 205.5 L762.0 209.0 L763.6 212.5 L765.2 215.9 L766.8 219.3 L768.4 222.8 L770.0 226.2 L771.6 229.5 L773.2 232.9 L774.8 236.2 L776.4 239.5 L778.0 242.7 L779.6 245.8 L781.2 249.0 L782.8 252.0 L784.4 255.0 L786.0 257.9 L787.6 260.7 L789.2 263.5 L790.8 266.2 L792.4 268.7 L794.0 271.2 L795.6 273.6 L797.2 275.9 L798.8 278.1 L800.4 280.2 L802.0 282.2 L803.6 284.0 L805.2 285.8 L806.8 287.4 L808.4 288.9 L810.0 290.3 L811.6 291.6 L813.2 292.7 L814.8 293.7 L816.4 294.6 L818.0 295.3 L819.6 295.9 L821.2 296.4 L822.8 296.7 L824.4 296.9 L826.0 297.0 L827.6 296.9 L829.2 296.7 L830.8 296.4 L832.4 295.9 L834.0 295.3 L835.6 294.6 L837.2 293.7 L838.8 292.7 L840.4 291.6 L842.0 290.3 L843.6 288.9 L845.2 287.4 L846.8 285.8 L848.4 284.0 L850.0 282.2 L851.6 280.2 L853.2 278.1 L854.8 275.9 L856.4 273.6 L858.0 271.2 L859.6 268.7 L861.2 266.2 L862.8 263.5 L864.4 260.7 L866.0 257.9 L867.6 255.0 L869.2 252.0 L870.8 249.0 L872.4 245.8 L874.0 242.7 L875.6 239.5 L877.2 236.2 L878.8 232.9 L880.4 229.5 L882.0 226.2 L883.6 222.8 L885.2 219.3 L886.8 215.9 L888.4 212.5 L890.0 209.0 L891.6 205.5 L893.2 202.1 L894.8 198.7 L896.4 195.2 L898.0 191.8 L899.6 188.5 L901.2 185.1 L902.8 181.8 L904.4 178.5 L906.0 175.3 L907.6 172.2 L909.2 169.0 L910.8 166.0 L912.4 163.0 L914.0 160.1 L915.6 157.3 L917.2 154.5 L918.8 151.8 L920.4 149.3 L922.0 146.8 L923.6 144.4 L925.2 142.1 L926.8 139.9 L928.4 137.8 L930.0 135.8 L931.6 134.0 L933.2 132.2 L934.8 130.6 L936.4 129.1 L938.0 127.7 L939.6 126.4 L941.2 125.3 L942.8 124.3 L944.4 123.4 L946.0 122.7 L947.6 122.1 L949.2 121.6 L950.8 121.3 L952.4 121.1 L954.0 121.0 L955.6 121.1 L957.2 121.3 L958.8 121.6 L960.4 122.1 L962.0 122.7 L963.6 123.4 L965.2 124.3 L966.8 125.3 L968.4 126.4 L970.0 127.7 L971.6 129.1 L973.2 130.6 L974.8 132.2 L976.4 134.0 L978.0 135.8 L979.6 137.8 L981.2 139.9 L982.8 142.1 L984.4 144.4 L986.0 146.8 L987.6 149.3 L989.2 151.8 L990.8 154.5 L992.4 157.3 L994.0 160.1 L995.6 163.0 L997.2 166.0 L998.8 169.0 L1000.4 172.2 L1002.0 175.3 L1003.6 178.5 L1005.2 181.8 L1006.8 185.1 L1008.4 188.5 L1010.0 191.8 L1011.6 195.2 L1013.2 198.7 L1014.8 202.1 L1016.4 205.5 L1018.0 209.0 L1019.6 212.5 L1021.2 215.9 L1022.8 219.3 L1024.4 222.8 L1026.0 226.2 L1027.6 229.5 L1029.2 232.9 L1030.8 236.2 L1032.4 239.5 L1034.0 242.7 L1035.6 245.8 L1037.2 249.0 L1038.8 252.0 L1040.4 255.0 L1042.0 257.9 L1043.6 260.7 L1045.2 263.5 L1046.8 266.2 L1048.4 268.7 L1050.0 271.2 L1051.6 273.6 L1053.2 275.9 L1054.8 278.1 L1056.4 280.2 L1058.0 282.2 L1059.6 284.0 L1061.2 285.8 L1062.8 287.4 L1064.4 288.9 L1066.0 290.3 L1067.6 291.6 L1069.2 292.7 L1070.8 293.7 L1072.4 294.6 L1074.0 295.3 L1075.6 295.9 L1077.2 296.4 L1078.8 296.7 L1080.4 296.9 L1082.0 297.0 L1083.6 296.9 L1085.2 296.7 L1086.8 296.4 L1088.4 295.9 L1090.0 295.3 L1091.6 294.6 L1093.2 293.7 L1094.8 292.7 L1096.4 291.6 L1098.0 290.3 L1099.6 288.9 L1101.2 287.4 L1102.8 285.8 L1104.4 284.0 L1106.0 282.2 L1107.6 280.2 L1109.2 278.1 L1110.8 275.9 L1112.4 273.6 L1114.0 271.2 L1115.6 268.7 L1117.2 266.2 L1118.8 263.5 L1120.4 260.7 L1122.0 257.9 L1123.6 255.0 L1125.2 252.0 L1126.8 249.0 L1128.4 245.8 L1130.0 242.7 L1131.6 239.5 L1133.2 236.2 L1134.8 232.9 L1136.4 229.5 L1138.0 226.2 L1139.6 222.8 L1141.2 219.3 L1142.8 215.9 L1144.4 212.5" stroke="#6cead4"/>
+        <path d="M634.0 253.0 L635.6 251.2 L637.2 249.4 L638.8 247.6 L640.4 245.6 L642.0 243.6 L643.6 241.6 L645.2 239.5 L646.8 237.3 L648.4 235.1 L650.0 232.9 L651.6 230.6 L653.2 228.3 L654.8 226.0 L656.4 223.6 L658.0 221.3 L659.6 218.9 L661.2 216.5 L662.8 214.0 L664.4 211.6 L666.0 209.2 L667.6 206.7 L669.2 204.3 L670.8 201.9 L672.4 199.5 L674.0 197.1 L675.6 194.7 L677.2 192.3 L678.8 190.0 L680.4 187.7 L682.0 185.4 L683.6 183.2 L685.2 181.0 L686.8 178.8 L688.4 176.7 L690.0 174.7 L691.6 172.7 L693.2 170.7 L694.8 168.8 L696.4 167.0 L698.0 165.2 L699.6 163.5 L701.2 161.9 L702.8 160.4 L704.4 158.9 L706.0 157.5 L707.6 156.2 L709.2 154.9 L710.8 153.8 L712.4 152.7 L714.0 151.7 L715.6 150.8 L717.2 150.0 L718.8 149.3 L720.4 148.7 L722.0 148.2 L723.6 147.7 L725.2 147.4 L726.8 147.1 L728.4 147.0 L730.0 146.9 L731.6 147.0 L733.2 147.1 L734.8 147.4 L736.4 147.7 L738.0 148.1 L739.6 148.6 L741.2 149.2 L742.8 149.9 L744.4 150.7 L746.0 151.6 L747.6 152.6 L749.2 153.6 L750.8 154.8 L752.4 156.0 L754.0 157.3 L755.6 158.7 L757.2 160.2 L758.8 161.7 L760.4 163.3 L762.0 165.0 L763.6 166.8 L765.2 168.6 L766.8 170.4 L768.4 172.4 L770.0 174.4 L771.6 176.4 L773.2 178.5 L774.8 180.7 L776.4 182.9 L778.0 185.1 L779.6 187.4 L781.2 189.7 L782.8 192.0 L784.4 194.4 L786.0 196.7 L787.6 199.1 L789.2 201.5 L790.8 204.0 L792.4 206.4 L794.0 208.8 L795.6 211.3 L797.2 213.7 L798.8 216.1 L800.4 218.5 L802.0 220.9 L803.6 223.3 L805.2 225.7 L806.8 228.0 L808.4 230.3 L810.0 232.6 L811.6 234.8 L813.2 237.0 L814.8 239.2 L816.4 241.3 L818.0 243.3 L819.6 245.3 L821.2 247.3 L822.8 249.2 L824.4 251.0 L826.0 252.8 L827.6 254.5 L829.2 256.1 L830.8 257.6 L832.4 259.1 L834.0 260.5 L835.6 261.8 L837.2 263.1 L838.8 264.2 L840.4 265.3 L842.0 266.3 L843.6 267.2 L845.2 268.0 L846.8 268.7 L848.4 269.3 L850.0 269.8 L851.6 270.3 L853.2 270.6 L854.8 270.9 L856.4 271.0 L858.0 271.1 L859.6 271.0 L861.2 270.9 L862.8 270.6 L864.4 270.3 L866.0 269.9 L867.6 269.4 L869.2 268.8 L870.8 268.1 L872.4 267.3 L874.0 266.4 L875.6 265.4 L877.2 264.4 L878.8 263.2 L880.4 262.0 L882.0 260.7 L883.6 259.3 L885.2 257.8 L886.8 256.3 L888.4 254.7 L890.0 253.0 L891.6 251.2 L893.2 249.4 L894.8 247.6 L896.4 245.6 L898.0 243.6 L899.6 241.6 L901.2 239.5 L902.8 237.3 L904.4 235.1 L906.0 232.9 L907.6 230.6 L909.2 228.3 L910.8 226.0 L912.4 223.6 L914.0 221.3 L915.6 218.9 L917.2 216.5 L918.8 214.0 L920.4 211.6 L922.0 209.2 L923.6 206.7 L925.2 204.3 L926.8 201.9 L928.4 199.5 L930.0 197.1 L931.6 194.7 L933.2 192.3 L934.8 190.0 L936.4 187.7 L938.0 185.4 L939.6 183.2 L941.2 181.0 L942.8 178.8 L944.4 176.7 L946.0 174.7 L947.6 172.7 L949.2 170.7 L950.8 168.8 L952.4 167.0 L954.0 165.2 L955.6 163.5 L957.2 161.9 L958.8 160.4 L960.4 158.9 L962.0 157.5 L963.6 156.2 L965.2 154.9 L966.8 153.8 L968.4 152.7 L970.0 151.7 L971.6 150.8 L973.2 150.0 L974.8 149.3 L976.4 148.7 L978.0 148.2 L979.6 147.7 L981.2 147.4 L982.8 147.1 L984.4 147.0 L986.0 146.9 L987.6 147.0 L989.2 147.1 L990.8 147.4 L992.4 147.7 L994.0 148.1 L995.6 148.6 L997.2 149.2 L998.8 149.9 L1000.4 150.7 L1002.0 151.6 L1003.6 152.6 L1005.2 153.6 L1006.8 154.8 L1008.4 156.0 L1010.0 157.3 L1011.6 158.7 L1013.2 160.2 L1014.8 161.7 L1016.4 163.3 L1018.0 165.0 L1019.6 166.8 L1021.2 168.6 L1022.8 170.4 L1024.4 172.4 L1026.0 174.4 L1027.6 176.4 L1029.2 178.5 L1030.8 180.7 L1032.4 182.9 L1034.0 185.1 L1035.6 187.4 L1037.2 189.7 L1038.8 192.0 L1040.4 194.4 L1042.0 196.7 L1043.6 199.1 L1045.2 201.5 L1046.8 204.0 L1048.4 206.4 L1050.0 208.8 L1051.6 211.3 L1053.2 213.7 L1054.8 216.1 L1056.4 218.5 L1058.0 220.9 L1059.6 223.3 L1061.2 225.7 L1062.8 228.0 L1064.4 230.3 L1066.0 232.6 L1067.6 234.8 L1069.2 237.0 L1070.8 239.2 L1072.4 241.3 L1074.0 243.3 L1075.6 245.3 L1077.2 247.3 L1078.8 249.2 L1080.4 251.0 L1082.0 252.8 L1083.6 254.5 L1085.2 256.1 L1086.8 257.6 L1088.4 259.1 L1090.0 260.5 L1091.6 261.8 L1093.2 263.1 L1094.8 264.2 L1096.4 265.3 L1098.0 266.3 L1099.6 267.2 L1101.2 268.0 L1102.8 268.7 L1104.4 269.3 L1106.0 269.8 L1107.6 270.3 L1109.2 270.6 L1110.8 270.9 L1112.4 271.0 L1114.0 271.1 L1115.6 271.0 L1117.2 270.9 L1118.8 270.6 L1120.4 270.3 L1122.0 269.9 L1123.6 269.4 L1125.2 268.8 L1126.8 268.1 L1128.4 267.3 L1130.0 266.4 L1131.6 265.4 L1133.2 264.4 L1134.8 263.2 L1136.4 262.0 L1138.0 260.7 L1139.6 259.3 L1141.2 257.8 L1142.8 256.3 L1144.4 254.7" stroke="#ffb464"/>
+      </g>
+      <path d="M762 304V84H1018V304" stroke="#c3ccdc" stroke-width="2" stroke-dasharray="5 5" fill="none"/>
+      <text x="890" y="64" text-anchor="middle">Δt = 2.50 ms</text>
+      <text x="640" y="358" fill="#6cead4">IN  400 Hz</text>
+      <text x="922" y="358" fill="#ffb464">OUT  × 0.705</text>
+    </g>
   </g>
-
-  <text x="64" y="122" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif"
-        font-size="18" letter-spacing="1" fill="#3ddba6">交互式电子电路实验室 · INTERACTIVE CIRCUIT LAB</text>
-
-  <text x="60" y="192" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif"
-        font-size="68" font-weight="800" letter-spacing="0.5" fill="#f2f6fb">Circuit <tspan fill="#3ddba6">Lab</tspan></text>
-
-  <text x="64" y="236" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif"
-        font-size="21" fill="#b9c7d8">在浏览器里搭建、求解并理解模拟电路，</text>
-  <text x="64" y="266" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif"
-        font-size="21" fill="#b9c7d8">所有结果由 MNA 数值引擎<tspan fill="#ffd166">实时算出</tspan> — 而非预置答案。</text>
-
-  <!-- feature chips -->
-  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" fill="#9db0c5">
-    <rect x="64" y="290" width="140" height="28" rx="14" fill="#0d141c" stroke="#263647"/>
-    <text x="134" y="309" text-anchor="middle">15 个内置实验</text>
-    <rect x="216" y="290" width="178" height="28" rx="14" fill="#0d141c" stroke="#263647"/>
-    <text x="305" y="309" text-anchor="middle">示波器 · 双游标测量</text>
-    <rect x="406" y="290" width="150" height="28" rx="14" fill="#0d141c" stroke="#263647"/>
-    <text x="481" y="309" text-anchor="middle">中 / EN 双语界面</text>
-  </g>
-
-  <text x="64" y="344" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace"
-        font-size="16" fill="#55677a">MIT · zero dependencies · runs from file://</text>
-
-  <!-- ══════════ right: schematic panel (inverting amplifier, experiment 14) ══════════ -->
-  <rect x="600" y="32" width="536" height="296" rx="18" fill="#0b1016" stroke="#1d2937"/>
-  <rect x="600" y="32" width="536" height="296" rx="18" fill="url(#dots)"/>
-
-  <text x="628" y="64" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace"
-        font-size="18" fill="#7f95ad">INVERTING AMPLIFIER</text>
-  <text x="1108" y="64" text-anchor="end" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace"
-        font-size="18" fill="#ffd166">A = −Rf/R1</text>
-
-  <!-- wires -->
-  <g fill="none" stroke="#c6d3e2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Vin to R1 -->
-    <path d="M668 239 V210 H712"/>
-    <!-- R1 to inverting input -->
-    <path d="M782 210 H812 V190 H840"/>
-    <!-- non-inverting input to ground -->
-    <path d="M840 214 H812 V244"/>
-    <!-- output -->
-    <path d="M915 190 H1005"/>
-    <!-- feedback: inverting node up, Rf, down to output -->
-    <path d="M812 190 V120 H852"/>
-    <path d="M922 120 H952 V190"/>
-  </g>
-
-  <!-- junction dots -->
-  <g fill="#c6d3e2">
-    <circle cx="782" cy="210" r="3.5"/>
-    <circle cx="812" cy="190" r="3.5"/>
-    <circle cx="952" cy="120" r="3.5"/>
-    <circle cx="952" cy="190" r="3.5"/>
-  </g>
-
-  <!-- Vin source -->
-  <circle cx="668" cy="255" r="16" fill="none" stroke="#e6edf5" stroke-width="2"/>
-  <path d="M660 255 q4 -7 8 0 q4 7 8 0" fill="none" stroke="#e6edf5" stroke-width="1.8" stroke-linecap="round"/>
-  <text x="668" y="292" text-anchor="middle" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace" font-size="16" fill="#8fa1b5">Vin</text>
-  <g stroke="#8fa1b5" stroke-width="1.8" stroke-linecap="round">
-    <path d="M660 277 H676"/>
-    <path d="M664 281 H672"/>
-    <path d="M668 285 V285"/>
-  </g>
-
-  <!-- R1 -->
-  <rect x="712" y="202" width="70" height="16" rx="2" fill="#0b1016" stroke="#e6edf5" stroke-width="2"/>
-  <text x="747" y="192" text-anchor="middle" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace" font-size="16" fill="#8fa1b5">R1 1 kΩ</text>
-
-  <!-- Rf -->
-  <rect x="852" y="112" width="70" height="16" rx="2" fill="#0b1016" stroke="#e6edf5" stroke-width="2"/>
-  <text x="887" y="102" text-anchor="middle" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace" font-size="16" fill="#8fa1b5">Rf 10 kΩ</text>
-
-  <!-- op-amp -->
-  <path d="M840 150 L840 230 L915 190 Z" fill="#101820" stroke="#e6edf5" stroke-width="2" stroke-linejoin="round"/>
-  <text x="856" y="196" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="16" fill="#8fa1b5">−</text>
-  <text x="856" y="221" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="16" fill="#8fa1b5">+</text>
-  <text x="874" y="142" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace" font-size="16" fill="#8fa1b5">U1</text>
-
-  <!-- ground (non-inverting input) -->
-  <g stroke="#8fa1b5" stroke-width="1.8" stroke-linecap="round">
-    <path d="M804 248 H820"/>
-    <path d="M808 252 H816"/>
-    <path d="M812 256 V256"/>
-  </g>
-
-  <!-- virtual-short badge (app node-voltage badge style) -->
-  <rect x="770" y="152" width="86" height="20" rx="10" fill="rgba(90,176,255,0.14)" stroke="#5ab0ff" stroke-width="1"/>
-  <text x="813" y="166" text-anchor="middle" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace"
-        font-size="14" fill="#7cc0ff">V− ≈ 0 V</text>
-
-  <!-- current chevrons (app current-animation style) -->
-  <g fill="none" stroke="#ff9e5e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M793 206 l5 4 l-5 4"/>
-    <path d="M929 186 l5 4 l-5 4"/>
-    <path d="M943 186 l5 4 l-5 4"/>
-  </g>
-
-  <!-- Vout -->
-  <text x="1014" y="196" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace" font-size="17" fill="#5ab0ff">Vout</text>
-
-  <!-- footer hint -->
-  <text x="628" y="312" font-family="ui-monospace,'Cascadia Mono',Consolas,monospace"
-        font-size="15" fill="#55677a">try it: Examples → Inverting Amplifier</text>
 </svg>

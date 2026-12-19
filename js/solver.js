@@ -12,19 +12,20 @@ const GMIN_N = 1e-13;    // 节点对地 gmin (防奇异)
 const MAXIT = 200;
 
 /* ── 稠密实矩阵 LU 求解 (部分主元) ──
-   out: 可选输出缓冲 (Float64Array(n)) — 复用时避免每次分配; 不传则内部分配 */
-function luReal(A, b, n, out){
-  const piv = new Int32Array(n);
+   out: 可选输出缓冲 (Float64Array(n)) — 复用时避免每次分配; 不传则内部分配
+   factors: 可选空数组，按行记录线性瞬态复用的消元乘子及上三角非零项 */
+function luReal(A, b, n, out, factors){
   for (let k=0;k<n;k++){
     let mx=0, mi=k;
     for (let i=k;i<n;i++){ const a=Math.abs(A[i][k]); if(a>mx){mx=a;mi=i;} }
     if (mx < 1e-18) return null;
-    piv[k]=mi;
+    if (factors) factors.push({pivot:mi,lower:[],upper:[],diag:A[mi][k]});
     if (mi!==k){ const t=A[mi]; A[mi]=A[k]; A[k]=t; const tb=b[mi]; b[mi]=b[k]; b[k]=tb; }
     const akk = A[k][k];
     for (let i=k+1;i<n;i++){
       const f = A[i][k]/akk;
       if (f===0) continue;
+      if (factors) factors[k].lower.push(i,f);
       A[i][k]=0;
       for (let j=k+1;j<n;j++) A[i][j]-=f*A[k][j];
       b[i]-=f*b[k];
@@ -33,10 +34,29 @@ function luReal(A, b, n, out){
   const x = out || new Float64Array(n);
   for (let i=n-1;i>=0;i--){
     let s=b[i];
-    for (let j=i+1;j<n;j++) s-=A[i][j]*x[j];
+    for (let j=i+1;j<n;j++){
+      if (factors && A[i][j]!==0) factors[i].upper.push(j,A[i][j]);
+      s-=A[i][j]*x[j];
+    }
     x[i]=s/A[i][i];
   }
   return x;
+}
+
+/* 固定步长的线性电路只有右端项随时间变化。按首次消元顺序重放行交换及
+   非零乘子，再回代；每次瞬态分析单独构建，改参数或步长均不沿用旧分解。 */
+function solveFactored(factors,b,x){
+  for (let k=0;k<factors.length;k++){
+    const {pivot,lower}=factors[k];
+    if (pivot!==k){ const v=b[pivot]; b[pivot]=b[k]; b[k]=v; }
+    for (let i=0;i<lower.length;i+=2) b[lower[i]]-=lower[i+1]*b[k];
+  }
+  for (let k=factors.length-1;k>=0;k--){
+    const {upper,diag}=factors[k];
+    let s=b[k];
+    for (let j=0;j<upper.length;j+=2) s-=upper[j+1]*x[upper[j]];
+    x[k]=s/diag;
+  }
 }
 /* ── 复矩阵 LU 求解 (re/im 分离) ── */
 function luComplex(Ar, Ai, br, bi, n){
@@ -589,32 +609,46 @@ function runTransient(circuit, net, dc0, T, cfg){
     }
   }
 
+  const factors=diodes.length===0 && analog.devices.length===0 ? [] : null;
+  const branch=(el,g=0,st=null)=>({el,a:mi(net.pn(el,0)),b:mi(net.pn(el,1)),g,st});
+  const voltages=vsrcs.map(el=>branch(el));
+  const currents=isrcs.map(el=>branch(el));
+  const capacitors=caps.map(el=>branch(el,el.params.C/dt,capSt.get(el.id)));
+  const inductors=inds.map(el=>branch(el,dt/Math.max(el.params.L,1e-15)));
+  function stampInputs(t,stampMatrix){
+    rhs.fill(0);
+    for (let i=0;i<voltages.length;i++){
+      const {el,a,b}=voltages[i], k=nNode+nInt+i;
+      if (a<0&&b<0) continue;
+      if (stampMatrix) stV(a,b,k,srcV(el,t));
+      else rhs[k]=srcV(el,t);
+    }
+    for (const {el,a,b} of currents) stI(a,b,srcV(el,t));
+    for (const {a,b,g,st} of capacitors){
+      if (stampMatrix) stG(a,b,g);
+      stI(a,b,-g*st.v);
+    }
+    for (const {el,a,b,g} of inductors){
+      if (stampMatrix) stG(a,b,g);
+      stI(a,b,indSt.get(el.id));
+    }
+  }
+
   let fail=null;
   record(0, x, 0);
   for (let step=1; step<=cfg.steps; step++){
     const t = step*dt;
     let conv=false;
-    for (let it=0; it<50; it++){
+    if (factors && step>1){
+      stampInputs(t,false);
+      solveFactored(factors,rhs,x);
+      conv=true;
+    }
+    for (let it=0; !conv && it<50; it++){
       for (let i=0;i<N;i++) G[i].fill(0);
-      rhs.fill(0);
       for (let i=0;i<nNode+nInt;i++) stG(i,-1,GMIN_N);
       for (const el of res){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; stG(a,b,1/Math.max(el.params.R,1e-12)); }
-      for (const el of vsrcs){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; stV(a,b,vIdx(el), srcV(el,t)); }
-      for (const el of isrcs){ const a=mi(net.pn(el,0)),b=mi(net.pn(el,1)); if(a<0&&b<0)continue; stI(a,b, srcV(el,t)); }
-      for (const el of caps){
-        const a=mi(net.pn(el,0)), b=mi(net.pn(el,1));
-        if (a<0&&b<0) continue;
-        const st=capSt.get(el.id);
-        stG(a,b, el.params.C/dt);
-        stI(a,b, -el.params.C/dt*st.v);
-      }
-      for (const el of inds){
-        const a=mi(net.pn(el,0)), b=mi(net.pn(el,1));
-        if (a<0&&b<0) continue;
-        const ip=indSt.get(el.id);
-        stG(a,b, dt/Math.max(el.params.L,1e-15));
-        stI(a,b, ip);
-      }
+      stampInputs(t,true);
       for (const d of diodes){
         const Rs=d.params.Rs||0, aP=net.pn(d,0), kP=net.pn(d,1);
         if (aP==null&&kP==null) continue;
@@ -648,8 +682,9 @@ function runTransient(circuit, net, dc0, T, cfg){
       /* 拷贝进复用缓冲再求解 (luReal 行交换不能直接作用于 G) */
       for (let i=0;i<N;i++) Ascratch[i].set(G[i]);
       rhsScratch.set(rhs);
-      const xNew = luReal(Ascratch, rhsScratch, N, xBuf);
+      const xNew = luReal(Ascratch, rhsScratch, N, xBuf, factors);
       if (!xNew){ fail=translate('奇异矩阵'); break; }
+      if (factors){ x.set(xNew); conv=true; break; }
       let dvM=0;
       for (const d of diodes){
         const Rs=d.params.Rs||0, aP=net.pn(d,0), kP=net.pn(d,1);
@@ -669,12 +704,14 @@ function runTransient(circuit, net, dc0, T, cfg){
       if (!analogLimited && (analog.devices.length?analogTol:dvM < 1e-6+1e-4*absMax(x))){ conv=true; break; }
     }
     if (fail) break;
+    if (factors){
+      for (let i=0;i<N;i++) if (!Number.isFinite(x[i])){ conv=false; break; }
+    }
     if (!conv){ warnings.push(translate('t={t} 处瞬态未收敛，波形截断于此。可尝试减小步长。', {t:fmtT(t)})); break; }
     /* 更新状态 */
     const nv = i => i>0? x[i-1] : 0;
-    for (const el of caps){
-      const st=capSt.get(el.id);
-      st.v = nv(net.pn(el,0)) - nv(net.pn(el,1));
+    for (const {el,a,b,st} of capacitors){
+      st.v = (a>=0?x[a]:0) - (b>=0?x[b]:0);
       st.q = st.v*el.params.C;
     }
     for (const d of diodes){
@@ -685,12 +722,12 @@ function runTransient(circuit, net, dc0, T, cfg){
       const vj = Rs>0 ? solveJunctionV(models.get(d.id),Rs,vD) : vD;
       st.v = vj; st.q = models.get(d.id).q(vj);
     }
-    for (const el of inds){
-      const vInd = nv(net.pn(el,0)) - nv(net.pn(el,1));
-      indSt.set(el.id, indSt.get(el.id) + dt/Math.max(el.params.L,1e-15) * vInd);
+    for (const {el,a,b,g} of inductors){
+      const vInd = (a>=0?x[a]:0) - (b>=0?x[b]:0);
+      indSt.set(el.id, indSt.get(el.id) + g*vInd);
     }
     record(t, x, step);
-    previous.set(x);
+    if (analog.devices.length) previous.set(x);
   }
 
   return { ok:!fail, t:ts, traces:traceData, dt, warnings, fail };
